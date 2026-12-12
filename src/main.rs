@@ -40,17 +40,17 @@ fn main() {
     }
 
     if args.iter().any(|arg| arg == "--brain-30m-demo") {
-        run_parameter_demo("30-million-parameter", &[2, 4_000, 7_500, 1]);
+        run_parameter_demo("60-million-parameter SwiGLU", &[2, 4_000, 7_500, 1]);
         return;
     }
 
     if args.iter().any(|arg| arg == "--brain-50m-demo") {
-        run_parameter_demo("50-million-parameter", &[2, 5_000, 10_000, 1]);
+        run_parameter_demo("100-million-parameter SwiGLU", &[2, 5_000, 10_000, 1]);
         return;
     }
 
     if args.iter().any(|arg| arg == "--brain-100m-demo") {
-        run_parameter_demo("100-million-parameter", &[2, 10_000, 10_000, 1]);
+        run_parameter_demo("200-million-parameter SwiGLU", &[2, 10_000, 10_000, 1]);
         return;
     }
 
@@ -87,7 +87,7 @@ fn run_parameter_demo(name: &str, architecture: &[usize]) {
 }
 
 fn run_big_brain_demo() {
-    run_parameter_demo("5-million-parameter", &[2, 2240, 2240, 1]);
+    run_parameter_demo("10-million-parameter SwiGLU", &[2, 2240, 2240, 1]);
 }
 
 fn run_rl_demo() {
