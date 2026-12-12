@@ -55,7 +55,7 @@ Clones start identical. To make them specialize, train them on different experie
 
 Cortex Z is designed to operate outside games like a human at the keyboard and mouse. It will use screen capture and visual recognition for observations, then ordinary OS-level input for actions. It will not use game mods, process injection, memory editing, API hooking, anti-cheat bypasses, or hidden persistence.
 
-The first control profiles are reference maps for Roblox PC, Minecraft Java Edition, ULTRAKILL, and Fortnite PC. Roblox mappings follow the official default bindings, but individual Roblox experiences can override most gameplay controls, so Cortex Z must inspect each experience's on-screen help/settings before acting. These profiles are not yet a live screen reader or input driver. Actual control must be explicitly enabled by the user, visibly indicated, and interruptible with an emergency stop. Fortnite support is limited to permitted accessibility workflows and must not automate competitive play or bypass anti-cheat.
+The control profiles are reference maps for Roblox PC, Minecraft Java Edition, ULTRAKILL, Fortnite PC, Terraria PC, and Counter-Strike 2 (CS2). Roblox mappings follow the official default bindings, but individual Roblox experiences can override most gameplay controls, so Cortex Z must inspect each experience's on-screen help/settings before acting. These profiles are not yet a live screen reader or input driver. Actual control must be explicitly enabled by the user, visibly indicated, and interruptible with an emergency stop. Fortnite support is limited to permitted accessibility workflows and must not automate competitive play or bypass anti-cheat.
 
 List profiles:
 
@@ -64,7 +64,7 @@ cargo run -- --list-controls
 cargo run -- --show-controls roblox-pc
 cargo run -- --show-controls minecraft-java
 cargo run -- --show-controls ultrakill
-cargo run -- --show-controls fortnite-pc
+cargo run -- --show-controls fortnite-pc\ncargo run -- --show-controls terraria-pc\ncargo run -- --show-controls cs2-pc
 ```
 
 ## Design principle
