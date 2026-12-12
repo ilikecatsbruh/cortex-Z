@@ -50,13 +50,13 @@ Run the neural-network and capacity-expansion demo with:
 ```sh
 cargo run --release -- --demo
 
-# 5-million-parameter core
+# ~10-million-parameter SwiGLU core
 cargo run --release -- --big-brain-demo
 
-# 30-million-parameter core
+# ~60-million-parameter SwiGLU core
 cargo run --release -- --brain-30m-demo
 
-# 50-million-parameter core
+# ~100-million-parameter SwiGLU core
 cargo run --release -- --brain-50m-demo
 
 # 200-million-parameter SwiGLU core
