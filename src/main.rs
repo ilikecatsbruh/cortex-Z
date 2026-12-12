@@ -39,6 +39,16 @@ fn main() {
         return;
     }
 
+    if args.iter().any(|arg| arg == "--brain-30m-demo") {
+        run_parameter_demo("30-million-parameter", &[2, 4_000, 7_500, 1]);
+        return;
+    }
+
+    if args.iter().any(|arg| arg == "--brain-50m-demo") {
+        run_parameter_demo("50-million-parameter", &[2, 5_000, 10_000, 1]);
+        return;
+    }
+
     if args.iter().any(|arg| arg == "--big-brain-demo") {
         run_big_brain_demo();
         return;
@@ -55,11 +65,11 @@ fn main() {
     }
 }
 
-fn run_big_brain_demo() {
-    println!("Cortex Z — 5-million-parameter neural core");
-    println!("Building architecture [2, 2240, 2240, 1]...");
+fn run_parameter_demo(name: &str, architecture: &[usize]) {
+    println!("Cortex Z — {name} neural core");
+    println!("Building architecture {architecture:?}...");
 
-    let brain = Brain::new(&[2, 2240, 2240, 1], 0.001, 0xC0_27_E5);
+    let brain = Brain::new(architecture, 0.001, 0xC0_27_E5);
     let parameters = brain.parameter_count();
     let output = brain.think(&[0.25, 0.75]);
 
@@ -68,7 +78,11 @@ fn run_big_brain_demo() {
     println!("Approx. f32 parameter storage: {:.2} MiB",
         parameters as f64 * std::mem::size_of::<f32>() as f64 / (1024.0 * 1024.0));
     println!("Test inference output: {:?}", output);
-    println!("This is initialized capacity, not learned intelligence yet.");
+    println!("Initialized capacity is not learned intelligence; train it on real experience.");
+}
+
+fn run_big_brain_demo() {
+    run_parameter_demo("5-million-parameter", &[2, 2240, 2240, 1]);
 }
 
 fn run_rl_demo() {
