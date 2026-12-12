@@ -16,6 +16,17 @@ use core_bank::CoreBank;
 fn main() {
     let args: Vec<String> = std::env::args().collect();
 
+    if let Some(index) = args.iter().position(|arg| arg == "--stream-stackoverflow") {
+        let output = args.get(index + 1).map(String::as_str).unwrap_or("data/stackoverflow.jsonl");
+        let max_mb = args.get(index + 2).and_then(|value| value.parse::<u64>().ok()).unwrap_or(1024);
+        let max_questions = args.get(index + 3).and_then(|value| value.parse::<u64>().ok());
+        if let Err(error) = v3::data::stack_overflow::stream_questions(output, max_mb, max_questions) {
+            eprintln!("Stack Overflow stream failed: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     if let Some(index) = args.iter().position(|arg| arg == "--stream-wikipedia") {
         let output = args.get(index + 1).map(String::as_str).unwrap_or("data/wikipedia-en.jsonl");
         let max_mb = args.get(index + 2).and_then(|value| value.parse::<u64>().ok()).unwrap_or(1024);
