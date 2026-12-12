@@ -1,0 +1,94 @@
+//! External desktop-control profiles.
+//!
+//! These are input descriptions only. They do not inject code into games,
+//! inspect game memory, install mods, or send input automatically.
+
+#[derive(Clone, Copy, Debug)]
+pub struct Binding {
+    pub action: &'static str,
+    pub keyboard: &'static str,
+    pub mouse: Option<&'static str>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ControlProfile {
+    pub id: &'static str,
+    pub edition: &'static str,
+    pub bindings: &'static [Binding],
+}
+
+const MINECRAFT: &[Binding] = &[
+    Binding { action: "move_forward", keyboard: "W", mouse: None },
+    Binding { action: "move_left", keyboard: "A", mouse: None },
+    Binding { action: "move_back", keyboard: "S", mouse: None },
+    Binding { action: "move_right", keyboard: "D", mouse: None },
+    Binding { action: "jump", keyboard: "Space", mouse: None },
+    Binding { action: "sprint", keyboard: "Left Ctrl", mouse: None },
+    Binding { action: "sneak", keyboard: "Left Shift", mouse: None },
+    Binding { action: "attack_or_mine", keyboard: "Mouse 1", mouse: Some("left") },
+    Binding { action: "use_or_place", keyboard: "Mouse 2", mouse: Some("right") },
+    Binding { action: "inventory", keyboard: "E", mouse: None },
+    Binding { action: "chat", keyboard: "T", mouse: None },
+    Binding { action: "pause", keyboard: "Esc", mouse: None },
+];
+
+const ULTRAKILL: &[Binding] = &[
+    Binding { action: "move_forward", keyboard: "W", mouse: None },
+    Binding { action: "move_left", keyboard: "A", mouse: None },
+    Binding { action: "move_back", keyboard: "S", mouse: None },
+    Binding { action: "move_right", keyboard: "D", mouse: None },
+    Binding { action: "jump", keyboard: "Space", mouse: None },
+    Binding { action: "dash", keyboard: "Left Shift", mouse: None },
+    Binding { action: "slide_or_slam", keyboard: "Left Ctrl", mouse: None },
+    Binding { action: "primary_fire", keyboard: "Mouse 1", mouse: Some("left") },
+    Binding { action: "secondary_fire", keyboard: "Mouse 2", mouse: Some("right") },
+    Binding { action: "next_variation", keyboard: "E", mouse: None },
+    Binding { action: "weapon_wheel", keyboard: "Q (hold)", mouse: None },
+    Binding { action: "punch", keyboard: "F", mouse: None },
+    Binding { action: "change_fist", keyboard: "G", mouse: None },
+    Binding { action: "whiplash", keyboard: "R", mouse: None },
+    Binding { action: "pause", keyboard: "Esc", mouse: None },
+];
+
+const FORTNITE: &[Binding] = &[
+    Binding { action: "move_forward", keyboard: "W", mouse: None },
+    Binding { action: "move_left", keyboard: "A", mouse: None },
+    Binding { action: "move_back", keyboard: "S", mouse: None },
+    Binding { action: "move_right", keyboard: "D", mouse: None },
+    Binding { action: "jump", keyboard: "Space", mouse: None },
+    Binding { action: "sprint", keyboard: "Left Shift", mouse: None },
+    Binding { action: "crouch_or_slide", keyboard: "Left Ctrl / C", mouse: None },
+    Binding { action: "fire", keyboard: "Mouse 1", mouse: Some("left") },
+    Binding { action: "aim", keyboard: "Mouse 2", mouse: Some("right") },
+    Binding { action: "reload", keyboard: "R", mouse: None },
+    Binding { action: "interact", keyboard: "E", mouse: None },
+    Binding { action: "map", keyboard: "M", mouse: None },
+    Binding { action: "inventory", keyboard: "Tab", mouse: None },
+    Binding { action: "pause", keyboard: "Esc", mouse: None },
+];
+
+pub const PROFILES: &[ControlProfile] = &[
+    ControlProfile { id: "minecraft-java", edition: "Minecraft Java Edition · keyboard/mouse", bindings: MINECRAFT },
+    ControlProfile { id: "ultrakill", edition: "ULTRAKILL · keyboard/mouse", bindings: ULTRAKILL },
+    ControlProfile { id: "fortnite-pc", edition: "Fortnite PC · keyboard/mouse (reference defaults)", bindings: FORTNITE },
+];
+
+pub fn print_profiles() {
+    println!("Cortex Z external control profiles:");
+    for profile in PROFILES {
+        println!("  {} — {}", profile.id, profile.edition);
+    }
+    println!("Use --show-controls <profile> to inspect its bindings.");
+    println!("Profiles describe controls; they do not activate automation.");
+}
+
+pub fn print_profile(id: &str) -> Result<(), String> {
+    let profile = PROFILES.iter().find(|profile| profile.id == id)
+        .ok_or_else(|| format!("Unknown profile '{id}'. Use --list-controls."))?;
+
+    println!("{} ({})", profile.id, profile.edition);
+    for binding in profile.bindings {
+        println!("  {:20} {}", binding.action, binding.keyboard);
+    }
+    Ok(())
+}
