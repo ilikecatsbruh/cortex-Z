@@ -187,11 +187,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_game_profiles_have_movement_and_pause() {
+    fn all_game_profiles_have_valid_movement_and_menu_controls() {
         for profile in PROFILES {
-            for action in ["move_forward", "move_left", "move_back", "move_right", "jump", "pause"] {
+            let required: &[&str] = if profile.id == "terraria-pc" {
+                // Terraria is a 2D platformer; it has left/right movement and
+                // Escape opens inventory rather than a conventional pause menu.
+                &["move_left", "move_right", "jump_or_fly", "inventory"]
+            } else {
+                &["move_forward", "move_left", "move_back", "move_right", "jump", "pause"]
+            };
+            for action in required {
                 assert!(
-                    profile.bindings.iter().any(|binding| binding.action == action),
+                    profile.bindings.iter().any(|binding| binding.action == *action),
                     "{} is missing {}",
                     profile.id,
                     action
