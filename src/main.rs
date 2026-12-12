@@ -49,6 +49,11 @@ fn main() {
         return;
     }
 
+    if args.iter().any(|arg| arg == "--brain-100m-demo") {
+        run_parameter_demo("100-million-parameter", &[2, 10_000, 10_000, 1]);
+        return;
+    }
+
     if args.iter().any(|arg| arg == "--big-brain-demo") {
         run_big_brain_demo();
         return;
