@@ -5,6 +5,20 @@ use std::path::PathBuf;
 
 const SYSTEM_PROMPT: &str = "You are Cortex Z, a helpful, curious AI assistant. Be clear, honest, and conversational. You run locally. If someone asks your purpose, answer exactly: To pass the butter.";
 const MAX_HISTORY_MESSAGES: usize = 40;
+const DEFAULT_CONTEXT_MB: usize = 20;
+
+/// Measure the actual serialized message payload sent to Ollama.
+fn context_bytes(messages: &[Value]) -> usize {
+    serde_json::to_vec(messages).map_or(usize::MAX, |bytes| bytes.len())
+}
+
+/// Drop the oldest conversation messages until the serialized context fits.
+/// The system prompt at index 0 is never removed.
+fn trim_to_context_budget(messages: &mut Vec<Value>, max_bytes: usize) {
+    while messages.len() > 1 && context_bytes(messages) > max_bytes {
+        messages.remove(1);
+    }
+}
 
 /// Load saved user/assistant messages. The system prompt is always supplied by this program.
 fn load_history(path: &PathBuf) -> Vec<Value> {
@@ -46,6 +60,12 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let memory_path = std::env::var_os("CORTEX_MEMORY_FILE")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("cortex_memory.json"));
+    let context_mb = std::env::var("CORTEX_CONTEXT_MB")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|&value| value > 0)
+        .unwrap_or(DEFAULT_CONTEXT_MB);
+    let context_budget = context_mb.saturating_mul(1024 * 1024);
     let endpoint = format!("{}/api/chat", host.trim_end_matches('/'));
 
     let client = reqwest::blocking::Client::builder()
@@ -58,11 +78,13 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     })];
     let history = load_history(&memory_path);
     messages.extend(history);
+    trim_to_context_budget(&mut messages, context_budget);
 
     println!("Cortex Z chat");
     println!("Model: {model}");
     println!("Backend: {endpoint}");
     println!("Memory: {}", memory_path.display());
+    println!("Conversation context budget: {context_mb} MiB (serialized message data)");
     println!("Restored {} messages.", messages.len() - 1);
     println!("Type /exit to quit, /clear to erase saved history.\n");
 
@@ -90,6 +112,15 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         messages.push(json!({"role": "user", "content": input}));
+        trim_to_context_budget(&mut messages, context_budget);
+
+        // A single oversized message cannot fit even after old history is removed.
+        if context_bytes(&messages) > context_budget {
+            messages.pop();
+            eprintln!("That message is larger than Cortex Z's {context_mb} MiB context budget.");
+            continue;
+        }
+
         let payload = json!({
             "model": model,
             "messages": messages,
@@ -133,12 +164,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         println!("Cortex Z> {answer}\n");
         messages.push(json!({"role": "assistant", "content": answer}));
 
-        // Keep the newest exchanges so the prompt does not grow forever.
-        if messages.len() - 1 > MAX_HISTORY_MESSAGES {
-            let excess = messages.len() - 1 - MAX_HISTORY_MESSAGES;
-            let remove_count = excess.min(2 * ((excess + 1) / 2));
-            messages.drain(1..=remove_count);
+        // Enforce both the context-byte budget and a modest message-count ceiling.
+        while messages.len() - 1 > MAX_HISTORY_MESSAGES {
+            messages.remove(1);
         }
+        trim_to_context_budget(&mut messages, context_budget);
 
         if let Err(error) = save_history(&memory_path, &messages[1..]) {
             eprintln!("Cortex Z: couldn't save memory: {error}");
