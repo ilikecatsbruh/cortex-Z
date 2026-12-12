@@ -67,7 +67,27 @@ const FORTNITE: &[Binding] = &[
     Binding { action: "pause", keyboard: "Esc", mouse: None },
 ];
 
+
+const ROBLOX: &[Binding] = &[
+    Binding { action: "move_forward", keyboard: "W / Up", mouse: None },
+    Binding { action: "move_left", keyboard: "A", mouse: None },
+    Binding { action: "move_back", keyboard: "S / Down", mouse: None },
+    Binding { action: "move_right", keyboard: "D", mouse: None },
+    Binding { action: "jump", keyboard: "Space", mouse: None },
+    Binding { action: "camera_look", keyboard: "Hold Mouse 2 + move", mouse: Some("right-drag") },
+    Binding { action: "camera_zoom", keyboard: "Mouse wheel / I / O", mouse: None },
+    Binding { action: "mouse_lock", keyboard: "Left Shift (if enabled)", mouse: None },
+    Binding { action: "chat", keyboard: "/", mouse: None },
+    Binding { action: "player_list", keyboard: "Tab", mouse: None },
+    Binding { action: "backpack", keyboard: "` (backquote)", mouse: None },
+    Binding { action: "equip_tool", keyboard: "0-9", mouse: None },
+    Binding { action: "use_tool", keyboard: "Mouse 1", mouse: Some("left") },
+    Binding { action: "drop_tool", keyboard: "Backspace", mouse: None },
+    Binding { action: "pause", keyboard: "Esc", mouse: None },
+];
+
 pub const PROFILES: &[ControlProfile] = &[
+    ControlProfile { id: "roblox-pc", edition: "Roblox experiences · PC keyboard/mouse defaults", bindings: ROBLOX },
     ControlProfile { id: "minecraft-java", edition: "Minecraft Java Edition · keyboard/mouse", bindings: MINECRAFT },
     ControlProfile { id: "ultrakill", edition: "ULTRAKILL · keyboard/mouse", bindings: ULTRAKILL },
     ControlProfile { id: "fortnite-pc", edition: "Fortnite PC · keyboard/mouse (reference defaults)", bindings: FORTNITE },
@@ -121,6 +141,9 @@ mod tests {
 
     #[test]
     fn reference_bindings_match_supplied_defaults() {
+        assert_eq!(find_binding("roblox-pc", "jump").unwrap().keyboard, "Space");
+        assert_eq!(find_binding("roblox-pc", "camera_look").unwrap().keyboard, "Hold Mouse 2 + move");
+        assert_eq!(find_binding("roblox-pc", "pause").unwrap().keyboard, "Esc");
         assert_eq!(find_binding("minecraft-java", "jump").unwrap().keyboard, "Space");
         assert_eq!(find_binding("minecraft-java", "sneak").unwrap().keyboard, "Left Shift");
         assert_eq!(find_binding("ultrakill", "dash").unwrap().keyboard, "Left Shift");
