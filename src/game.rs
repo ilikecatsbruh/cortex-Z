@@ -82,9 +82,9 @@ pub enum AdapterStatus {
 
 pub const ADAPTERS: &[AdapterDescriptor] = &[
     AdapterDescriptor { id: "chess-uci", status: AdapterStatus::Prototype, integration: "UCI engine bridge" },
-    AdapterDescriptor { id: "minecraft", status: AdapterStatus::Planned, integration: "Minecraft mod + local bridge" },
-    AdapterDescriptor { id: "ultrakill", status: AdapterStatus::Planned, integration: "screen/state observations + permitted input adapter" },
-    AdapterDescriptor { id: "fortnite", status: AdapterStatus::Planned, integration: "permitted interfaces only; no anti-cheat bypass" },
+    AdapterDescriptor { id: "minecraft", status: AdapterStatus::Planned, integration: "external screen recognition + keyboard/mouse input" },
+    AdapterDescriptor { id: "ultrakill", status: AdapterStatus::Planned, integration: "external screen recognition + keyboard/mouse input" },
+    AdapterDescriptor { id: "fortnite", status: AdapterStatus::Planned, integration: "user-authorized accessibility workflows only; no anti-cheat bypass or competitive automation" },
 ];
 
 /// A tiny smoke-test adapter used by --list-games and interface tests.
