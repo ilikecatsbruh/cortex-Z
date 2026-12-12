@@ -13,6 +13,7 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 - [x] Neural core cloning and multi-core output aggregation
 - [x] Hidden-layer capacity expansion with initial function preservation
 - [x] 3200x hidden-width expansion demo
+- [x] 5-million+ parameter neural-core demo
 - [x] Experience replay and epsilon-greedy Q-learning baseline
 - [x] Linear Q-value output head for signed rewards
 - [x] Deterministic initialization without external crates
@@ -47,6 +48,9 @@ Run the neural-network and capacity-expansion demo with:
 ```sh
 cargo run --release -- --demo
 
+# Build and run the 5-million+ parameter neural core
+cargo run --release -- --big-brain-demo
+
 # Train a tiny Q-learning agent with experience replay
 cargo run --release -- --rl-demo
 ```
@@ -55,7 +59,9 @@ cargo run --release -- --rl-demo
 
 `Brain` is clonable: a clone copies the architecture, weights, biases, and learning rate. `CoreBank` stores independent copies, can duplicate one core or double the current bank with `duplicate_all()`, and can train a selected core separately with `learn_core()`. `think()` averages the outputs of all cores.
 
-Clones start identical. To make them specialize, train them on different experiences. More copies consume more memory and inference time; duplication alone does not create new knowledge. `Brain::expand_capacity(factor)` widens every hidden layer by the given factor. The demo now uses a factor of **3200** on its single-hidden-layer network, increasing its trainable parameter count from 33 to 102,401 (about 3,103x). The expanded network initially preserves the original function; it has more capacity to learn after training, but this does not automatically make it 1600x more intelligent. It duplicates hidden neurons and splits outgoing weights so the expanded network initially computes the same function, then training can adapt the extra capacity. `parameter_count()` and `layer_sizes()` report the resulting size.
+Clones start identical. To make them specialize, train them on different experiences. More copies consume more memory and inference time; duplication alone does not create new knowledge. `Brain::expand_capacity(factor)` widens every hidden layer by the given factor. The standard demo uses a factor of **3200** on its single-hidden-layer network, increasing its trainable parameter count from 33 to 102,401 (about 3,103x). The expanded network initially preserves the original function; it has more capacity to learn after training, but this does not automatically make it more intelligent. It duplicates hidden neurons and splits outgoing weights so the expanded network initially computes the same function, then training can adapt the extra capacity.
+
+The separate `--big-brain-demo` builds architecture `[2, 2240, 2240, 1]`, containing **5,028,801 trainable parameters**. The raw f32 parameter values occupy about 19.2 MiB; runtime memory is higher because layers and row allocations have overhead. This command initializes the large core and runs one inference only—it does not pretend that random initial weights are already trained intelligence. `parameter_count()` and `layer_sizes()` report the resulting size.
 
 ## Reinforcement learning
 
