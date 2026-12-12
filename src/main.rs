@@ -1,14 +1,23 @@
 mod activation;
 mod brain;
+mod core_bank;
 mod layer;
 mod network;
 mod tensor;
 
 use brain::Brain;
+use core_bank::CoreBank;
 
 fn main() {
     println!("Cortex Z — learning core");
     println!("Training a tiny XOR task to verify backpropagation...");
+
+    // Build one core, then duplicate its full learned capacity in memory.
+    let original = Brain::new(&[2, 8, 1], 0.5, 42);
+    let mut bank = CoreBank::new(original);
+    bank.duplicate(0).expect("could not duplicate core");
+    bank.duplicate(0).expect("could not duplicate core");
+    println!("Core bank created: {} independent cores", bank.len());
 
     let mut brain = Brain::new(&[2, 8, 1], 0.5, 42);
 
