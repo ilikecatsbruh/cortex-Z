@@ -123,9 +123,14 @@ impl QAgent {
     /// Backwards-compatible epsilon-greedy helper. Prefer act_with_random so
     /// exploration and action selection use independent random values.
     pub fn act(&self, state: &[f32], epsilon: f32, random_value: f32) -> Result<usize, String> {
+        if !random_value.is_finite() || !(0.0..=1.0).contains(&random_value) {
+            return Err("random_value must be between 0 and 1".into());
+        }
         let bits = random_value.to_bits();
-        let action_roll = bits.rotate_left(13) as f32 / u32::MAX as f32;
-        self.act_with_random(state, epsilon, random_value, action_roll)
+        let action_roll = (bits.rotate_left(13) as f32 / u32::MAX as f32)
+            .clamp(0.0, f32::from_bits(1.0_f32.to_bits() - 1));
+        let explore_roll = random_value.min(f32::from_bits(1.0_f32.to_bits() - 1));
+        self.act_with_random(state, epsilon, explore_roll, action_roll)
     }
 
     pub fn act_with_random(
