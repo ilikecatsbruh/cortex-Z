@@ -1,5 +1,6 @@
 mod activation;
 mod brain;
+mod chat;
 mod core_bank;
 mod layer;
 mod network;
@@ -9,10 +10,20 @@ use brain::Brain;
 use core_bank::CoreBank;
 
 fn main() {
-    println!("Cortex Z — learning core");
-    println!("Training a tiny XOR task to verify backpropagation...");
+    if std::env::args().any(|arg| arg == "--demo") {
+        run_neural_demo();
+        return;
+    }
 
-    // Build one core, then duplicate its full learned capacity in memory.
+    if let Err(error) = chat::run() {
+        eprintln!("Cortex Z failed: {error}");
+        std::process::exit(1);
+    }
+}
+
+fn run_neural_demo() {
+    println!("Cortex Z — neural core demo");
+
     let original = Brain::new(&[2, 8, 1], 0.5, 42);
     let mut bank = CoreBank::new(original);
     bank.duplicate(0).expect("could not duplicate core");
@@ -20,7 +31,6 @@ fn main() {
     println!("Core bank created: {} independent cores", bank.len());
 
     let mut brain = Brain::new(&[2, 8, 1], 0.5, 42);
-
     let before = brain.think(&[0.0, 1.0]);
     let old_parameters = brain.parameter_count();
     brain.expand_capacity(2).expect("capacity expansion failed");
@@ -41,18 +51,15 @@ fn main() {
         for (input, target) in &samples {
             brain.learn(input, target);
         }
-
         if epoch % 2_000 == 0 {
             println!("epoch {epoch:5} | loss {:.6}", brain.average_loss(&samples));
         }
     }
 
-    println!("\nResults:");
+    println!("\nXOR results:");
     for (input, expected) in &samples {
         let output = brain.think(input);
-        println!(
-            "{:.0} XOR {:.0} -> {:.4} (expected {:.0})",
-            input[0], input[1], output[0], expected[0]
-        );
+        println!("{:.0} XOR {:.0} -> {:.4} (expected {:.0})",
+            input[0], input[1], output[0], expected[0]);
     }
 }
