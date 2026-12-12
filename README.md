@@ -11,6 +11,7 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 - [x] Forward propagation
 - [x] Backpropagation with mean-squared-error loss
 - [x] Neural core cloning and multi-core output aggregation
+- [x] Hidden-layer capacity expansion with initial function preservation
 - [x] Deterministic initialization without external crates
 - [ ] Reinforcement-learning loop
 - [ ] Environment interface
@@ -30,7 +31,7 @@ The executable trains a small network on XOR and demonstrates creating a bank of
 
 `Brain` is clonable: a clone copies the architecture, weights, biases, and learning rate. `CoreBank` stores independent copies, can duplicate one core or double the current bank with `duplicate_all()`, and can train a selected core separately with `learn_core()`. `think()` averages the outputs of all cores.
 
-Clones start identical. To make them specialize, train them on different experiences. More copies consume more memory and inference time; duplication alone does not create new knowledge.
+Clones start identical. To make them specialize, train them on different experiences. More copies consume more memory and inference time; duplication alone does not create new knowledge. `Brain::expand_capacity(factor)` widens every hidden layer by the given factor. It duplicates hidden neurons and splits outgoing weights so the expanded network initially computes the same function, then training can adapt the extra capacity. `parameter_count()` and `layer_sizes()` report the resulting size.
 
 ## Design principle
 
