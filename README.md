@@ -13,7 +13,7 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 - [x] Neural core cloning and multi-core output aggregation
 - [x] Hidden-layer capacity expansion with initial function preservation
 - [x] 3200x hidden-width expansion demo
-- [x] 5-million+ parameter neural-core demo
+- [x] 5-million, 30-million, and 50-million-parameter neural-core demos
 - [x] Experience replay and epsilon-greedy Q-learning baseline
 - [x] Linear Q-value output head for signed rewards
 - [x] Deterministic initialization without external crates
@@ -48,10 +48,16 @@ Run the neural-network and capacity-expansion demo with:
 ```sh
 cargo run --release -- --demo
 
-# Build and run the 5-million+ parameter neural core
+# 5-million-parameter core
 cargo run --release -- --big-brain-demo
 
-# Train a tiny Q-learning agent with experience replay
+# 30-million-parameter core
+cargo run --release -- --brain-30m-demo
+
+# 50-million-parameter core
+cargo run --release -- --brain-50m-demo
+
+# Tiny Q-learning example
 cargo run --release -- --rl-demo
 ```
 
@@ -61,7 +67,12 @@ cargo run --release -- --rl-demo
 
 Clones start identical. To make them specialize, train them on different experiences. More copies consume more memory and inference time; duplication alone does not create new knowledge. `Brain::expand_capacity(factor)` widens every hidden layer by the given factor. The standard demo uses a factor of **3200** on its single-hidden-layer network, increasing its trainable parameter count from 33 to 102,401 (about 3,103x). The expanded network initially preserves the original function; it has more capacity to learn after training, but this does not automatically make it more intelligent. It duplicates hidden neurons and splits outgoing weights so the expanded network initially computes the same function, then training can adapt the extra capacity.
 
-The separate `--big-brain-demo` builds architecture `[2, 2240, 2240, 1]`, containing **5,028,801 trainable parameters**. The raw f32 parameter values occupy about 19.2 MiB; runtime memory is higher because layers and row allocations have overhead. This command initializes the large core and runs one inference only—it does not pretend that random initial weights are already trained intelligence. `parameter_count()` and `layer_sizes()` report the resulting size.
+The large-core demos initialize these architectures and run one inference:
+- `--big-brain-demo`: `[2, 2240, 2240, 1]` — **5,028,801 parameters**.
+- `--brain-30m-demo`: `[2, 4000, 7500, 1]` — **30,027,001 parameters** (about 114.5 MiB of raw f32 values).
+- `--brain-50m-demo`: `[2, 5000, 10000, 1]` — **50,035,001 parameters** (about 190.9 MiB of raw f32 values).
+
+Runtime memory is higher because layers and row allocations have overhead. These commands create randomly initialized capacity, not already-trained intelligence. Training at these sizes is substantially more expensive than inference; the current implementation is CPU-based.
 
 ## Reinforcement learning
 
