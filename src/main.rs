@@ -102,7 +102,7 @@ fn run_neural_demo() {
     let mut brain = Brain::new(&[2, 8, 1], 0.5, 42);
     let before = brain.think(&[0.0, 1.0]);
     let old_parameters = brain.parameter_count();
-    brain.expand_capacity(1600).expect("1600x total capacity expansion failed");
+    brain.expand_capacity(3200).expect("3200x total capacity expansion failed");
     let after = brain.think(&[0.0, 1.0]);
 
     println!("Expanded architecture: {:?}", brain.layer_sizes());
@@ -116,11 +116,11 @@ fn run_neural_demo() {
         ([1.0, 1.0], [0.0]),
     ];
 
-    for epoch in 0..10_000 {
+    for epoch in 0..5_000 {
         for (input, target) in &samples {
             brain.learn(input, target);
         }
-        if epoch % 2_000 == 0 {
+        if epoch % 1_000 == 0 {
             println!("epoch {epoch:5} | loss {:.6}", brain.average_loss(&samples));
         }
     }
