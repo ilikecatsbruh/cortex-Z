@@ -1,0 +1,36 @@
+use crate::network::Network;
+
+/// High-level learning interface. Environments will eventually talk to Brain
+/// through observations, actions, and rewards.
+pub struct Brain {
+    network: Network,
+    learning_rate: f32,
+}
+
+impl Brain {
+    pub fn new(layer_sizes: &[usize], learning_rate: f32, seed: u64) -> Self {
+        Self {
+            network: Network::new(layer_sizes, seed).expect("invalid network architecture"),
+            learning_rate,
+        }
+    }
+
+    pub fn think(&self, observation: &[f32]) -> Vec<f32> {
+        self.network.forward(observation).expect("invalid observation size")
+    }
+
+    pub fn learn(&mut self, observation: &[f32], target: &[f32]) -> f32 {
+        self.network.train(observation, target, self.learning_rate)
+            .expect("invalid training sample")
+    }
+
+    pub fn average_loss<const N: usize>(&self, samples: &[([f32; 2], [f32; N])]) -> f32 {
+        let mut total = 0.0;
+        for (input, target) in samples {
+            let output = self.think(input);
+            total += output.iter().zip(target.iter()).map(|(y, t)| (y - t).powi(2)).sum::<f32>()
+                / target.len() as f32;
+        }
+        total / samples.len() as f32
+    }
+}
