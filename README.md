@@ -11,9 +11,11 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 - [x] Forward propagation
 - [x] Backpropagation with mean-squared-error loss
 - [x] Neural core cloning and multi-core output aggregation
-- [x] Hidden-layer capacity expansion with initial function preservation\n- [x] 1600x hidden-width expansion demo
+- [x] Hidden-layer capacity expansion with initial function preservation
+- [x] 1600x hidden-width expansion demo
+- [x] Experience replay and epsilon-greedy Q-learning baseline
 - [x] Deterministic initialization without external crates
-- [ ] Reinforcement-learning loop
+- [x] Basic replay-based Q-learning loop
 - [x] Shared environment/action interface
 - [ ] Checkpoint save/load
 - [ ] Chess adapter
@@ -43,6 +45,9 @@ Run the neural-network and capacity-expansion demo with:
 
 ```sh
 cargo run --release -- --demo
+
+# Train a tiny Q-learning agent with experience replay
+cargo run --release -- --rl-demo
 ```
 
 ## Core duplication
@@ -50,6 +55,18 @@ cargo run --release -- --demo
 `Brain` is clonable: a clone copies the architecture, weights, biases, and learning rate. `CoreBank` stores independent copies, can duplicate one core or double the current bank with `duplicate_all()`, and can train a selected core separately with `learn_core()`. `think()` averages the outputs of all cores.
 
 Clones start identical. To make them specialize, train them on different experiences. More copies consume more memory and inference time; duplication alone does not create new knowledge. `Brain::expand_capacity(factor)` widens every hidden layer by the given factor. The demo now uses a factor of **1600** on its single-hidden-layer network, increasing its trainable parameter count from 33 to 51,201 (about 1,552x). The expanded network initially preserves the original function; it has more capacity to learn after training, but this does not automatically make it 1600x more intelligent. It duplicates hidden neurons and splits outgoing weights so the expanded network initially computes the same function, then training can adapt the extra capacity. `parameter_count()` and `layer_sizes()` report the resulting size.
+
+## Reinforcement learning
+
+The first reinforcement-learning baseline is in `src/rl.rs`. `QAgent` provides epsilon-greedy action selection, a bounded replay buffer, minibatch experience replay, one-step temporal-difference targets, and a periodically synchronized target network. Environments send transitions with `remember()`, then call `learn_from_replay()`.
+
+Run its small contextual-action demonstration:
+
+```sh
+cargo run --release -- --rl-demo
+```
+
+This is an educational CPU baseline, not a production-grade deep-Q network. The current sigmoid output layer constrains Q-values to 0..1, so rewards/targets are clamped to that range; negative rewards and more advanced algorithms need a linear output head and further work. The demo is a tiny synthetic task, not evidence that Cortex Z can already master games.
 
 ## External desktop control
 
