@@ -138,35 +138,6 @@ impl Network {
             (y - t) * derivative * (2.0 / target.len() as f32)
         }).collect();
 
-        for layer_index in (0..last).rev() {
-            let next_layer = &self.layers[layer_index + 1];
-            let next_delta = &deltas[layer_index + 1];
-            let current_layer = &self.layers[layer_index];
-            let (gate_pre, value_pre) = caches[layer_index].as_ref().expect("hidden layers are SwiGLU");
-            let mut delta = vec![0.0; gate_pre.len()];
-
-            for neuron in 0..gate_pre.len() {
-                let mut propagated = 0.0;
-                for (next_neuron, &next_d) in next_delta.iter().enumerate() {
-                    let gate_weight = next_layer.weights[next_neuron][neuron];
-                    if let (Some(value_weights), Some(value_biases)) =
-                        (&next_layer.value_weights, &next_layer.value_biases) {
-                        let _ = value_biases;
-                        let gate_activation = crate::layer::silu(gate_pre[neuron]);
-                        let _ = gate_activation;
-                        // Propagate through both branches of the next SwiGLU block below.
-                        propagated += gate_weight * next_d;
-                        let _ = value_weights;
-                    } else {
-                        propagated += gate_weight * next_d;
-                    }
-                }
-                let _ = current_layer;
-                delta[neuron] = propagated;
-            }
-            deltas[layer_index] = delta;
-        }
-
         // Backpropagate hidden SwiGLU blocks from the output layer toward the input.
         // Store separate gate/value deltas for each hidden layer.
         let mut gate_deltas: Vec<Vec<f32>> = vec![Vec::new(); self.layers.len()];
@@ -186,7 +157,6 @@ impl Network {
                 let next = &self.layers[layer_index + 1];
                 let next_gate = &gate_deltas[layer_index + 1];
                 let next_value = &value_deltas[layer_index + 1];
-                let (_, next_value_pre) = caches[layer_index + 1].as_ref().unwrap();
                 (0..gate_pre.len()).map(|neuron| {
                     next.weights.iter().enumerate().map(|(out, row)| {
                         row[neuron] * next_gate[out]
@@ -195,7 +165,6 @@ impl Network {
                 }).collect()
             };
 
-            let _ = value_pre;
             let mut gd = vec![0.0; gate_pre.len()];
             let mut vd = vec![0.0; gate_pre.len()];
             for neuron in 0..gate_pre.len() {
