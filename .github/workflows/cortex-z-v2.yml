@@ -1,0 +1,24 @@
+name: Cortex Z v2 checks
+
+on:
+  push:
+    branches: [cortex-z-v2]
+  pull_request:
+    branches: [cortex-z-v2]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and test (stable Rust)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Run test suite
+        run: cargo test --all-targets
+      - name: Build optimized binary
+        run: cargo build --release
