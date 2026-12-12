@@ -1,5 +1,41 @@
 use serde_json::{json, Value};
+use std::fs;
 use std::io::{self, Write};
+use std::path::PathBuf;
+
+const SYSTEM_PROMPT: &str = "You are Cortex Z, a helpful, curious AI assistant. Be clear, honest, and conversational. You run locally. If someone asks your purpose, answer exactly: To pass the butter.";
+const MAX_HISTORY_MESSAGES: usize = 40;
+
+/// Load saved user/assistant messages. The system prompt is always supplied by this program.
+fn load_history(path: &PathBuf) -> Vec<Value> {
+    let Ok(contents) = fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    let Ok(value) = serde_json::from_str::<Vec<Value>>(&contents) else {
+        eprintln!("Cortex Z: memory file could not be read; starting a fresh conversation.");
+        return Vec::new();
+    };
+
+    let mut history: Vec<Value> = value.into_iter()
+        .filter(|message| {
+            matches!(message["role"].as_str(), Some("user" | "assistant"))
+                && message["content"].as_str().is_some()
+        })
+        .collect();
+
+    if history.len() > MAX_HISTORY_MESSAGES {
+        let remove_count = history.len() - MAX_HISTORY_MESSAGES;
+        history.drain(0..remove_count);
+    }
+    history
+}
+
+/// Persist the latest conversation locally as JSON.
+fn save_history(path: &PathBuf, history: &[Value]) -> io::Result<()> {
+    let contents = serde_json::to_string_pretty(history)
+        .map_err(io::Error::other)?;
+    fs::write(path, contents)
+}
 
 /// Interactive text chat backed by a local Ollama model.
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -7,6 +43,9 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or_else(|_| "http://localhost:11434".to_string());
     let model = std::env::var("CORTEX_MODEL")
         .unwrap_or_else(|_| "qwen2.5:7b".to_string());
+    let memory_path = std::env::var_os("CORTEX_MEMORY_FILE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("cortex_memory.json"));
     let endpoint = format!("{}/api/chat", host.trim_end_matches('/'));
 
     let client = reqwest::blocking::Client::builder()
@@ -15,13 +54,17 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut messages: Vec<Value> = vec![json!({
         "role": "system",
-        "content": "You are Cortex Z, a helpful, curious AI assistant. Be clear and honest. You are running as a local model."
+        "content": SYSTEM_PROMPT
     })];
+    let history = load_history(&memory_path);
+    messages.extend(history);
 
     println!("Cortex Z chat");
     println!("Model: {model}");
     println!("Backend: {endpoint}");
-    println!("Type /exit to quit, /clear to reset conversation.\n");
+    println!("Memory: {}", memory_path.display());
+    println!("Restored {} messages.", messages.len() - 1);
+    println!("Type /exit to quit, /clear to erase saved history.\n");
 
     loop {
         print!("you> ");
@@ -41,7 +84,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         if input == "/clear" {
             messages.truncate(1);
-            println!("Cortex Z: Conversation cleared.\n");
+            save_history(&memory_path, &[])?;
+            println!("Cortex Z: Memory cleared.\n");
             continue;
         }
 
@@ -88,6 +132,17 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
         println!("Cortex Z> {answer}\n");
         messages.push(json!({"role": "assistant", "content": answer}));
+
+        // Keep the newest exchanges so the prompt does not grow forever.
+        if messages.len() - 1 > MAX_HISTORY_MESSAGES {
+            let excess = messages.len() - 1 - MAX_HISTORY_MESSAGES;
+            let remove_count = excess.min(2 * ((excess + 1) / 2));
+            messages.drain(1..=remove_count);
+        }
+
+        if let Err(error) = save_history(&memory_path, &messages[1..]) {
+            eprintln!("Cortex Z: couldn't save memory: {error}");
+        }
     }
 
     Ok(())
