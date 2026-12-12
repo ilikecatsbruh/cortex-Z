@@ -82,8 +82,16 @@ pub fn print_profiles() {
     println!("Profiles describe controls; they do not activate automation.");
 }
 
+pub fn find_profile(id: &str) -> Option<&'static ControlProfile> {
+    PROFILES.iter().find(|profile| profile.id == id)
+}
+
+pub fn find_binding(profile_id: &str, action: &str) -> Option<&'static Binding> {
+    find_profile(profile_id)?.bindings.iter().find(|binding| binding.action == action)
+}
+
 pub fn print_profile(id: &str) -> Result<(), String> {
-    let profile = PROFILES.iter().find(|profile| profile.id == id)
+    let profile = find_profile(id)
         .ok_or_else(|| format!("Unknown profile '{id}'. Use --list-controls."))?;
 
     println!("{} ({})", profile.id, profile.edition);
@@ -91,4 +99,33 @@ pub fn print_profile(id: &str) -> Result<(), String> {
         println!("  {:20} {}", binding.action, binding.keyboard);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_game_profiles_have_movement_and_pause() {
+        for profile in PROFILES {
+            for action in ["move_forward", "move_left", "move_back", "move_right", "jump", "pause"] {
+                assert!(
+                    profile.bindings.iter().any(|binding| binding.action == action),
+                    "{} is missing {}",
+                    profile.id,
+                    action
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn reference_bindings_match_supplied_defaults() {
+        assert_eq!(find_binding("minecraft-java", "jump").unwrap().keyboard, "Space");
+        assert_eq!(find_binding("minecraft-java", "sneak").unwrap().keyboard, "Left Shift");
+        assert_eq!(find_binding("ultrakill", "dash").unwrap().keyboard, "Left Shift");
+        assert_eq!(find_binding("ultrakill", "whiplash").unwrap().keyboard, "R");
+        assert_eq!(find_binding("fortnite-pc", "reload").unwrap().keyboard, "R");
+        assert_eq!(find_binding("fortnite-pc", "map").unwrap().keyboard, "M");
+    }
 }
