@@ -49,6 +49,62 @@ impl Network {
         })
     }
 
+
+    /// Widen every hidden layer while preserving the network's initial output.
+    /// Each hidden neuron is copied factor times; outgoing weights are split
+    /// across the copies so their combined contribution initially stays equal.
+    pub fn expand_hidden(&mut self, factor: usize) -> Result<(), String> {
+        if factor < 2 {
+            return Err("expansion factor must be at least 2".into());
+        }
+        if self.layers.len() < 2 {
+            return Err("network needs a hidden layer to expand".into());
+        }
+
+        let last = self.layers.len() - 1;
+        let mut expanded = Vec::with_capacity(self.layers.len());
+
+        for (index, old) in self.layers.iter().enumerate() {
+            let input_repeat = if index == 0 { 1 } else { factor };
+            let output_repeat = if index == last { 1 } else { factor };
+            let mut weights = Vec::with_capacity(old.weights.len() * output_repeat);
+            let mut biases = Vec::with_capacity(old.biases.len() * output_repeat);
+
+            for (row, &bias) in old.weights.iter().zip(old.biases.iter()) {
+                for _ in 0..output_repeat {
+                    let mut new_row = Vec::with_capacity(row.len() * input_repeat);
+                    for &weight in row {
+                        for _ in 0..input_repeat {
+                            new_row.push(weight / input_repeat as f32);
+                        }
+                    }
+                    weights.push(new_row);
+                    biases.push(bias);
+                }
+            }
+            expanded.push(DenseLayer { weights, biases });
+        }
+
+        self.layers = expanded;
+        self.output_size = self.layers[last].biases.len();
+        Ok(())
+    }
+
+    /// Count all trainable weights and biases.
+    pub fn parameter_count(&self) -> usize {
+        self.layers.iter()
+            .map(|layer| layer.biases.len()
+                + layer.weights.iter().map(|row| row.len()).sum::<usize>())
+            .sum()
+    }
+
+    /// Return layer widths, including input and output.
+    pub fn layer_sizes(&self) -> Vec<usize> {
+        let mut sizes = vec![self.input_size];
+        sizes.extend(self.layers.iter().map(|layer| layer.biases.len()));
+        sizes
+    }
+
     pub fn forward(&self, input: &[f32]) -> Result<Vec<f32>, String> {
         if input.len() != self.input_size {
             return Err(format!("network expects {} inputs, got {}", self.input_size, input.len()));
