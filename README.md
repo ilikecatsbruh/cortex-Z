@@ -1,5 +1,7 @@
 # Cortex Z
 
+# go to https://github.com/ilikecatsbruh/cortex-Z/tree/cortex-z-v3 for the last branch with the v3 model at 15b parameters
+
 A general-purpose learning agent written in Rust.
 
 Cortex Z is being built around a reusable learning core. Environments provide observations, accept actions, and return rewards or training signals; the core should not contain hardcoded chess or video-game strategies.
