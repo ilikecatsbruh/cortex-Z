@@ -13,7 +13,7 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 - [x] Neural core cloning and multi-core output aggregation
 - [x] Hidden-layer capacity expansion with initial function preservation
 - [x] 3200x hidden-width expansion demo
-- [x] 5-million, 30-million, and 50-million-parameter neural-core demos
+- [x] 5-million, 30-million, 50-million, and 100-million-parameter neural-core demos
 - [x] Experience replay and epsilon-greedy Q-learning baseline
 - [x] Linear Q-value output head for signed rewards
 - [x] Deterministic initialization without external crates
@@ -57,6 +57,9 @@ cargo run --release -- --brain-30m-demo
 # 50-million-parameter core
 cargo run --release -- --brain-50m-demo
 
+# 100-million-parameter core
+cargo run --release -- --brain-100m-demo
+
 # Tiny Q-learning example
 cargo run --release -- --rl-demo
 ```
@@ -71,6 +74,7 @@ The large-core demos initialize these architectures and run one inference:
 - `--big-brain-demo`: `[2, 2240, 2240, 1]` — **5,028,801 parameters**.
 - `--brain-30m-demo`: `[2, 4000, 7500, 1]` — **30,027,001 parameters** (about 114.5 MiB of raw f32 values).
 - `--brain-50m-demo`: `[2, 5000, 10000, 1]` — **50,035,001 parameters** (about 190.9 MiB of raw f32 values).
+- `--brain-100m-demo`: `[2, 10000, 10000, 1]` — **100,050,001 parameters** (about 381.7 MiB of raw f32 values).
 
 Runtime memory is higher because layers and row allocations have overhead. These commands create randomly initialized capacity, not already-trained intelligence. Training at these sizes is substantially more expensive than inference; the current implementation is CPU-based.
 
