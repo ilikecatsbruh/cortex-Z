@@ -28,7 +28,7 @@ ollama pull qwen2.5:7b
 cargo run --release
 ```
 
-Cortex Z opens an interactive text conversation and saves recent user/assistant messages in `cortex_memory.json`, so they are restored on the next launch. Type `/clear` to erase saved history or `/exit` to quit. Set `CORTEX_MEMORY_FILE` to choose another memory-file path. The chat backend is local Ollama; Cortex Z is the chat client and conversation manager, not a trained language model yet.
+Cortex Z opens an interactive text conversation and saves recent user/assistant messages in `cortex_memory.json`, so they are restored on the next launch. Its default conversation-context budget is **20 MiB of serialized message data**; when the budget is reached, the oldest messages are removed first. A separate 40-message ceiling also prevents excessive tiny-message history. Set `CORTEX_CONTEXT_MB` to change the budget (for example, `40` for 40 MiB), and `CORTEX_MEMORY_FILE` to choose another memory-file path. Type `/clear` to erase saved history or `/exit` to quit. The chat backend is local Ollama; Cortex Z is the chat client and conversation manager, not a trained language model yet.\n\n**Important:** 20 MiB is a storage/request-payload limit, not a guaranteed 20 MiB of model attention. Ollama models have their own token-based context window (`num_ctx`), which must be large enough for the conversation. The tokenizer and model architecture determine how much text actually fits.
 
 Choose another installed model with `CORTEX_MODEL` or change the server with `CORTEX_OLLAMA_URL`. For example, in PowerShell:
 
