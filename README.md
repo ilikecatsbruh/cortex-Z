@@ -15,7 +15,7 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 - [x] Neural core cloning and multi-core output aggregation
 - [x] Hidden-layer capacity expansion with initial function preservation (including SwiGLU branches)
 - [x] 3200x hidden-width expansion demo
-- [x] 10-million, 60-million, 100-million, 200-million, and 500-million-parameter SwiGLU neural-core demos
+- [x] 10-million, 60-million, 100-million, 200-million, 500-million, and 1-billion-parameter SwiGLU neural-core demos
 - [x] Experience replay and epsilon-greedy Q-learning baseline
 - [x] Linear Q-value output head for signed rewards
 - [x] Deterministic initialization without external crates
@@ -62,8 +62,11 @@ cargo run --release -- --brain-50m-demo
 # 200-million-parameter SwiGLU core
 cargo run --release -- --brain-100m-demo
 
-# 500-million-parameter SwiGLU + AdamW core (requires several GiB of RAM)
+# 500-million-parameter SwiGLU + AdamW core
 cargo run --release -- --brain-500m-demo
+
+# 1-billion-parameter SwiGLU + AdamW core (requires roughly 11.2 GiB for weights + moments)
+cargo run --release -- --brain-1b-demo
 
 # Tiny Q-learning example
 cargo run --release -- --rl-demo
@@ -81,8 +84,9 @@ The large-core demos initialize these architectures and run one inference:
 - `--brain-50m-demo`: `[2, 5000, 10000, 1]` — **100,060,001 parameters**.
 - `--brain-100m-demo`: `[2, 10000, 10000, 1]` — **200,090,001 parameters**.
 - `--brain-500m-demo`: `[2, 15811, 15811, 1]` — **500,117,742 parameters** (about **1.86 GiB** of f32 weights).
+- `--brain-1b-demo`: `[2, 22361, 22361, 1]` — **1,000,229,892 parameters** (about **3.73 GiB** of f32 weights).
 
-Every network keeps AdamW's first- and second-moment buffers alongside its weights. The 500M demo therefore needs about **5.59 GiB** for weights plus optimizer state alone, before allocator overhead and temporary activations. It initializes randomly and runs inference; it is not a trained 500M-parameter model. The optimizer uses β₁=0.9, β₂=0.999, ε=1e-8, and decoupled weight decay of 0.01; biases are not weight-decayed. This CPU implementation does not use the GPU yet.
+Every network keeps AdamW's first- and second-moment buffers alongside its weights. The 500M demo therefore needs about **5.59 GiB**, while the 1B demo needs about **11.18 GiB**, for weights plus optimizer state alone, before allocator overhead and temporary activations. Both initialize randomly and run inference; neither is a trained model. The optimizer uses β₁=0.9, β₂=0.999, ε=1e-8, and decoupled weight decay of 0.01; biases are not weight-decayed. This CPU implementation does not use the GPU yet.
 
 ## Optimizer
 
