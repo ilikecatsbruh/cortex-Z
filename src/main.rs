@@ -59,6 +59,11 @@ fn main() {
         return;
     }
 
+    if args.iter().any(|arg| arg == "--brain-1b-demo") {
+        run_parameter_demo("1-billion-parameter SwiGLU + AdamW", &[2, 22_361, 22_361, 1]);
+        return;
+    }
+
     if args.iter().any(|arg| arg == "--big-brain-demo") {
         run_big_brain_demo();
         return;
