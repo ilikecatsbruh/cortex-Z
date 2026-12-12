@@ -11,10 +11,11 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 - [x] Configurable sigmoid or linear output head
 - [x] Forward propagation
 - [x] Backpropagation through both SwiGLU projections with mean-squared-error loss
+- [x] AdamW optimizer with persistent first/second moments and decoupled weight decay
 - [x] Neural core cloning and multi-core output aggregation
 - [x] Hidden-layer capacity expansion with initial function preservation (including SwiGLU branches)
 - [x] 3200x hidden-width expansion demo
-- [x] 5-million, 30-million, 50-million, and 100-million-parameter neural-core demos
+- [x] 10-million, 60-million, 100-million, 200-million, and 500-million-parameter SwiGLU neural-core demos
 - [x] Experience replay and epsilon-greedy Q-learning baseline
 - [x] Linear Q-value output head for signed rewards
 - [x] Deterministic initialization without external crates
@@ -58,8 +59,11 @@ cargo run --release -- --brain-30m-demo
 # 50-million-parameter core
 cargo run --release -- --brain-50m-demo
 
-# 100-million-parameter core
+# 200-million-parameter SwiGLU core
 cargo run --release -- --brain-100m-demo
+
+# 500-million-parameter SwiGLU + AdamW core (requires several GiB of RAM)
+cargo run --release -- --brain-500m-demo
 
 # Tiny Q-learning example
 cargo run --release -- --rl-demo
@@ -72,12 +76,17 @@ cargo run --release -- --rl-demo
 Clones start identical. To make them specialize, train them on different experiences. More copies consume more memory and inference time; duplication alone does not create new knowledge. `Brain::expand_capacity(factor)` widens every hidden layer by the given factor. The standard demo uses a factor of **3200** on its single-hidden-layer network, increasing its trainable parameter count from 33 to 102,401 (about 3,103x). The expanded network initially preserves the original function; it has more capacity to learn after training, but this does not automatically make it more intelligent. It duplicates hidden neurons and splits outgoing weights so the expanded network initially computes the same function, then training can adapt the extra capacity.
 
 The large-core demos initialize these architectures and run one inference:
-- `--big-brain-demo`: `[2, 2240, 2240, 1]` — **5,028,801 parameters**.
-- `--brain-30m-demo`: `[2, 4000, 7500, 1]` — **30,027,001 parameters** (about 114.5 MiB of raw f32 values).
-- `--brain-50m-demo`: `[2, 5000, 10000, 1]` — **50,035,001 parameters** (about 190.9 MiB of raw f32 values).
-- `--brain-100m-demo`: `[2, 10000, 10000, 1]` — **100,050,001 parameters** (about 381.7 MiB of raw f32 values).
+- `--big-brain-demo`: `[2, 2240, 2240, 1]` — **10,055,361 parameters**.
+- `--brain-30m-demo`: `[2, 4000, 7500, 1]` — **60,046,501 parameters**.
+- `--brain-50m-demo`: `[2, 5000, 10000, 1]` — **100,060,001 parameters**.
+- `--brain-100m-demo`: `[2, 10000, 10000, 1]` — **200,090,001 parameters**.
+- `--brain-500m-demo`: `[2, 15811, 15811, 1]` — **500,117,742 parameters** (about **1.86 GiB** of f32 weights).
 
-Runtime memory is higher because layers and row allocations have overhead. These commands create randomly initialized capacity, not already-trained intelligence. Training at these sizes is substantially more expensive than inference; the current implementation is CPU-based.
+Every network keeps AdamW's first- and second-moment buffers alongside its weights. The 500M demo therefore needs about **5.59 GiB** for weights plus optimizer state alone, before allocator overhead and temporary activations. It initializes randomly and runs inference; it is not a trained 500M-parameter model. The optimizer uses β₁=0.9, β₂=0.999, ε=1e-8, and decoupled weight decay of 0.01; biases are not weight-decayed. This CPU implementation does not use the GPU yet.
+
+## Optimizer
+
+Training uses AdamW with persistent first- and second-moment estimates. The default configuration uses β₁=0.9, β₂=0.999, ε=1e-8, and decoupled weight decay 0.01 on weight matrices (not biases). The moment buffers are reset when the network topology changes through capacity expansion. Cloning a Brain also clones its optimizer state.
 
 ## Reinforcement learning
 
