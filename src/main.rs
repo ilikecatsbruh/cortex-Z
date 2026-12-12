@@ -2,6 +2,8 @@ mod activation;
 mod brain;
 mod chat;
 mod core_bank;
+mod game;
+mod controls;
 mod layer;
 mod network;
 mod tensor;
@@ -10,7 +12,28 @@ use brain::Brain;
 use core_bank::CoreBank;
 
 fn main() {
-    if std::env::args().any(|arg| arg == "--demo") {
+    let args: Vec<String> = std::env::args().collect();
+
+    if args.iter().any(|arg| arg == "--list-controls") {
+        controls::print_profiles();
+        return;
+    }
+
+    if let Some(index) = args.iter().position(|arg| arg == "--show-controls") {
+        let game = args.get(index + 1).map(String::as_str).unwrap_or("");
+        if let Err(error) = controls::print_profile(game) {
+            eprintln!("{error}");
+            std::process::exit(2);
+        }
+        return;
+    }
+
+    if args.iter().any(|arg| arg == "--list-games") {
+        game::print_adapters();
+        return;
+    }
+
+    if args.iter().any(|arg| arg == "--demo") {
         run_neural_demo();
         return;
     }
