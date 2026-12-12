@@ -21,11 +21,27 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 
 ## Run
 
+Start Ollama and download a chat model, then run Cortex Z:
+
 ```sh
+ollama pull qwen2.5:7b
 cargo run --release
 ```
 
-The executable trains a small network on XOR and demonstrates creating a bank of duplicated neural cores.
+Cortex Z opens an interactive text conversation and keeps message history for the current session. Type `/clear` to reset it or `/exit` to quit. The chat backend is local Ollama; Cortex Z is the chat client and conversation manager, not a trained language model yet.
+
+Choose another installed model with `CORTEX_MODEL` or change the server with `CORTEX_OLLAMA_URL`. For example, in PowerShell:
+
+```powershell
+$env:CORTEX_MODEL = "your-model-name"
+cargo run --release
+```
+
+Run the neural-network and capacity-expansion demo with:
+
+```sh
+cargo run --release -- --demo
+```
 
 ## Core duplication
 
