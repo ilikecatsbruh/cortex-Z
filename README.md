@@ -7,11 +7,12 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 ## Current status
 
 - [x] CPU neural-network foundation
-- [x] Dense layers and sigmoid activation
+- [x] SwiGLU-gated hidden layers (SiLU gate × linear value path)
+- [x] Configurable sigmoid or linear output head
 - [x] Forward propagation
-- [x] Backpropagation with mean-squared-error loss
+- [x] Backpropagation through both SwiGLU projections with mean-squared-error loss
 - [x] Neural core cloning and multi-core output aggregation
-- [x] Hidden-layer capacity expansion with initial function preservation
+- [x] Hidden-layer capacity expansion with initial function preservation (including SwiGLU branches)
 - [x] 3200x hidden-width expansion demo
 - [x] 5-million, 30-million, 50-million, and 100-million-parameter neural-core demos
 - [x] Experience replay and epsilon-greedy Q-learning baseline
