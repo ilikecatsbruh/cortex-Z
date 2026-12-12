@@ -32,6 +32,19 @@ impl Brain {
         self.try_learn(observation, target).expect("invalid training sample")
     }
 
+    /// Multiply hidden-layer width while preserving the current output function.
+    pub fn expand_capacity(&mut self, factor: usize) -> Result<(), String> {
+        self.network.expand_hidden(factor)
+    }
+
+    pub fn parameter_count(&self) -> usize {
+        self.network.parameter_count()
+    }
+
+    pub fn layer_sizes(&self) -> Vec<usize> {
+        self.network.layer_sizes()
+    }
+
     pub fn average_loss<const N: usize>(&self, samples: &[([f32; 2], [f32; N])]) -> f32 {
         let mut total = 0.0;
         for (input, target) in samples {
