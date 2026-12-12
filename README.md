@@ -14,10 +14,10 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 - [x] Hidden-layer capacity expansion with initial function preservation
 - [x] Deterministic initialization without external crates
 - [ ] Reinforcement-learning loop
-- [ ] Environment interface
+- [x] Shared environment/action interface
 - [ ] Checkpoint save/load
 - [ ] Chess adapter
-- [ ] Video-game adapter
+- [x] Initial external keyboard/mouse control profiles
 
 ## Run
 
@@ -48,6 +48,21 @@ cargo run --release -- --demo
 `Brain` is clonable: a clone copies the architecture, weights, biases, and learning rate. `CoreBank` stores independent copies, can duplicate one core or double the current bank with `duplicate_all()`, and can train a selected core separately with `learn_core()`. `think()` averages the outputs of all cores.
 
 Clones start identical. To make them specialize, train them on different experiences. More copies consume more memory and inference time; duplication alone does not create new knowledge. `Brain::expand_capacity(factor)` widens every hidden layer by the given factor. It duplicates hidden neurons and splits outgoing weights so the expanded network initially computes the same function, then training can adapt the extra capacity. `parameter_count()` and `layer_sizes()` report the resulting size.
+
+## External desktop control
+
+Cortex Z is designed to operate outside games like a human at the keyboard and mouse. It will use screen capture and visual recognition for observations, then ordinary OS-level input for actions. It will not use game mods, process injection, memory editing, API hooking, anti-cheat bypasses, or hidden persistence.
+
+The first control profiles are reference maps for Minecraft Java Edition, ULTRAKILL, and Fortnite PC. They describe default keyboard/mouse bindings from the supplied control references; they are not yet a live screen reader or input driver. Actual control must be explicitly enabled by the user, visibly indicated, and interruptible with an emergency stop. Fortnite support is limited to permitted accessibility workflows and must not automate competitive play or bypass anti-cheat.
+
+List profiles:
+
+```sh
+cargo run -- --list-controls
+cargo run -- --show-controls minecraft-java
+cargo run -- --show-controls ultrakill
+cargo run -- --show-controls fortnite-pc
+```
 
 ## Design principle
 
