@@ -25,7 +25,7 @@ The Ethics / Values core is not the sole source of safety. Explicit, auditable p
 
 ## 2. Core interaction
 
-1. Modality-specific input adapters turn text, images/video frames, audio and structured observations into representations.
+1. Modality-specific input adapters turn text, images/video, audio and structured observations into representations.
 2. The relevant specialist core processes each representation.
 3. A central coordinator exchanges compact representations with the reasoning core and, when needed, other specialist cores.
 4. The world model predicts possible outcomes.
@@ -97,7 +97,48 @@ MoE experts are sub-networks inside a core, not extra 3B cores. All expert weigh
 7. Add audiovisual temporal learning, world-model prediction and planning.
 8. Run held-out evaluations, safety evaluations and ablations. Report loss, quality, throughput, active parameters, memory and reproducibility.
 
-## 6. Weight storage estimates
+## 6. QLoRA fine-tuning strategy
+
+**QLoRA is the preferred first parameter-efficient fine-tuning experiment once pretrained V3 core checkpoints exist.** It is not a way to train a randomly initialized 21B model from scratch.
+
+### Base weights and quantization
+- Keep the pretrained base weights frozen during adapter fine-tuning.
+- Load frozen linear weights in 4-bit NormalFloat (NF4), using block-wise quantization.
+- Use double quantization for quantization constants where supported.
+- Dequantize weights as needed for computation; use BF16 compute where the hardware supports it.
+- Keep numerically sensitive components (for example, normalization and selected output components) in a supported higher precision where required by the implementation.
+- Save the quantization configuration and base checkpoint identifier with every adapter.
+
+### LoRA adapters
+- Train low-rank updates while the quantized base weights remain frozen.
+- Initial experiment: rank r=16 or r=32, alpha 32 or 64, dropout 0.05. These are starting hyperparameters, not fixed truths.
+- Candidate language-core target modules: attention query/key/value/output projections and SwiGLU gate/up/down projections.
+- For other cores, target the corresponding modality encoder, projection, attention and task-head layers; do not blindly apply language module names to vision/audio architectures.
+- Compare adapter target sets and ranks on held-out evaluations. Higher rank increases adapter parameters and optimizer memory.
+
+### Optimizer and memory
+- Use a paged 8-bit AdamW implementation when supported by the selected training stack; otherwise use a tested memory-efficient optimizer.
+- Gradient checkpointing and micro-batches can reduce activation memory, at the cost of extra compute.
+- Use gradient accumulation to reach an effective batch size without requiring a large per-device batch.
+- Shard or offload frozen base weights if the selected device cannot hold the quantized checkpoint plus activations and runtime buffers.
+- QLoRA reduces trainable-weight and optimizer-state requirements; it does **not** eliminate activation memory, attention/KV memory, quantization metadata or the need to store/load the base model.
+
+### Seven-core adapter policy
+- Fine-tune one specialist core at a time initially, with its own named adapter and evaluation suite.
+- Keep a shared base checkpoint immutable; store adapters as separate versioned artifacts.
+- Later experiment with coordinated multi-core adapters only after independent adapters are stable.
+- The coordinator should record which core adapters and versions were active for each run.
+- Merge adapters into base weights only as an explicit export step; retain the original quantized base and adapter files.
+
+### What QLoRA does not do
+- It does not create missing knowledge without suitable training examples.
+- It does not make full 21B pretraining fit into 1 GB of VRAM.
+- It does not guarantee that all seven cores fit on one GPU; 4-bit base weights alone are approximately 9.78 GiB for 21B parameters, before metadata, activations, adapters, optimizer states and runtime memory.
+- It does not replace evaluation for regressions, hallucinations, modality grounding or safety.
+
+The initial QLoRA benchmark should compare rank 16 vs rank 32, several target-module sets, training throughput, peak VRAM, adapter size and held-out task quality. Record the exact quantization library, compute dtype, optimizer, seeds and hardware.
+
+## 7. Weight storage estimates
 
 Binary GiB, for 21,000,000,000 parameters; weights only:
 
@@ -117,9 +158,9 @@ A rough BF16 training estimate with BF16 weights, BF16 gradients and two FP32 Ad
 
 INT4 inference weights alone are approximately 9.78 GiB, before quantization metadata, KV cache, runtime buffers and the need to keep or load specialist cores. Quantization quality must be measured; it is not a substitute for training.
 
-## 7. Implementation status and open design decisions
+## 8. Implementation status and open design decisions
 
-The repository currently contains an experimental CPU/f32 Transformer block with causal multi-head attention, RoPE, RMSNorm, residual connections and SwiGLU. It is an architecture building block, not a complete trainable 21B model. The current V3 data collectors stream Wikipedia and Stack Overflow records; a complete tokenizer, multimodal encoders, MoE training system, cross-core coordinator and checkpointed 21B configuration are not yet implemented.
+The repository currently contains an experimental CPU/f32 Transformer block with causal multi-head attention, RoPE, RMSNorm, residual connections and SwiGLU. It is an architecture building block, not a complete trainable 21B model. The current V3 data collectors stream Wikipedia and Stack Overflow records; a complete tokenizer, multimodal encoders, MoE training system, cross-core coordinator, QLoRA training pipeline and checkpointed 21B configuration are not yet implemented.
 
 The following numeric architecture choices remain open and must be selected by parameter-count scripts and benchmarks rather than guessed:
 - hidden width, layer count and attention head / KV head counts per core
@@ -128,5 +169,6 @@ The following numeric architecture choices remain open and must be selected by p
 - which layers are dense versus MoE
 - exact per-core parameter accounting, including embeddings, routers and modality adapters
 - optimizer, batch size, sequence packing, training token budget and hardware sharding plan
+- QLoRA quantization library, adapter rank/targets, compute dtype and optimizer configuration
 
 No claim of intelligence follows from the parameter target alone. Publish training data provenance, compute, loss curves, held-out task results, safety evaluations and active-parameter counts.
