@@ -34,7 +34,12 @@ fn main() {
         return;
     }
 
-    if args.iter().any(|arg| arg == "--rl-demo") {\n        run_rl_demo();\n        return;\n    }\n\n    if args.iter().any(|arg| arg == "--demo") {
+    if args.iter().any(|arg| arg == "--rl-demo") {
+        run_rl_demo();
+        return;
+    }
+
+    if args.iter().any(|arg| arg == "--demo") {
         run_neural_demo();
         return;
     }
@@ -119,7 +124,8 @@ fn run_neural_demo() {
         }
     }
 
-    println!("\nXOR results:");
+    println!("
+XOR results:");
     for (input, expected) in &samples {
         let output = brain.think(input);
         println!("{:.0} XOR {:.0} -> {:.4} (expected {:.0})",
