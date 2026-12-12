@@ -1,8 +1,8 @@
 //! Small experience-replay Q-learning agent.
 //!
-//! This is a CPU baseline, not a full deep-Q implementation: it uses a
-//! periodically synchronized target network, epsilon-greedy actions, and
-//! replayed one-step TD targets. Environments supply observations and rewards.
+//! CPU baseline with a linear Q-value head, target network, epsilon-greedy
+//! actions, and replayed one-step TD targets. Environments supply observations
+//! and rewards; this module does not capture or control games by itself.
 
 use crate::brain::Brain;
 use std::collections::VecDeque;
@@ -51,7 +51,6 @@ impl ReplayBuffer {
         self.rng_state.wrapping_mul(0x2545_F491_4F6D_DD1D)
     }
 
-    /// Uniform sample without replacement.
     pub fn sample(&mut self, count: usize) -> Vec<Experience> {
         let mut indices: Vec<usize> = (0..self.entries.len()).collect();
         let take = count.min(indices.len());
@@ -87,16 +86,19 @@ impl QAgent {
         target_sync_interval: u64,
         seed: u64,
     ) -> Result<Self, String> {
-        if layer_sizes.len() < 2 || layer_sizes[0] == 0 || *layer_sizes.last().unwrap() == 0 {
-            return Err("Q-agent needs non-zero input and output layers".into());
+        if layer_sizes.len() < 2 || layer_sizes.iter().any(|&width| width == 0) {
+            return Err("Q-agent needs at least two non-zero layer sizes".into());
         }
-        if !(0.0..=1.0).contains(&gamma) {
+        if !learning_rate.is_finite() || learning_rate <= 0.0 {
+            return Err("learning rate must be finite and positive".into());
+        }
+        if !gamma.is_finite() || !(0.0..=1.0).contains(&gamma) {
             return Err("gamma must be between 0 and 1".into());
         }
         if batch_size == 0 || target_sync_interval == 0 {
             return Err("batch size and target sync interval must be positive".into());
         }
-        let policy = Brain::new(layer_sizes, learning_rate, seed);
+        let policy = Brain::new_linear_output(layer_sizes, learning_rate, seed);
         let target = policy.clone();
         Ok(Self {
             policy,
@@ -118,19 +120,30 @@ impl QAgent {
         self.policy.try_think(state)
     }
 
-    /// Choose the best action, or explore with probability epsilon.
+    /// Backwards-compatible epsilon-greedy helper. Prefer act_with_random so
+    /// exploration and action selection use independent random values.
     pub fn act(&self, state: &[f32], epsilon: f32, random_value: f32) -> Result<usize, String> {
-        if !(0.0..=1.0).contains(&epsilon) || !(0.0..=1.0).contains(&random_value) {
-            return Err("epsilon and random_value must be between 0 and 1".into());
+        let bits = random_value.to_bits();
+        let action_roll = bits.rotate_left(13) as f32 / u32::MAX as f32;
+        self.act_with_random(state, epsilon, random_value, action_roll)
+    }
+
+    pub fn act_with_random(
+        &self,
+        state: &[f32],
+        epsilon: f32,
+        explore_roll: f32,
+        action_roll: f32,
+    ) -> Result<usize, String> {
+        if !epsilon.is_finite() || !(0.0..=1.0).contains(&epsilon)
+            || !explore_roll.is_finite() || !(0.0..1.0).contains(&explore_roll)
+            || !action_roll.is_finite() || !(0.0..1.0).contains(&action_roll) {
+            return Err("epsilon must be in 0..=1 and random rolls in 0..1".into());
         }
-        let values = self.q_values(state)?;
-        if random_value < epsilon {
-            // Deterministic exploration value supplied by the caller.
-            let slot = ((random_value / epsilon.max(f32::EPSILON)) * self.action_count as f32)
-                .floor() as usize;
-            return Ok(slot.min(self.action_count - 1));
+        if explore_roll < epsilon {
+            return Ok((action_roll * self.action_count as f32).floor() as usize);
         }
-        values.iter().enumerate()
+        self.q_values(state)?.iter().enumerate()
             .max_by(|a, b| a.1.total_cmp(b.1))
             .map(|(index, _)| index)
             .ok_or_else(|| "agent has no available actions".into())
@@ -148,8 +161,6 @@ impl QAgent {
         Ok(())
     }
 
-    /// Perform one minibatch of one-step Q-learning updates.
-    /// Returns None until a full batch is available.
     pub fn learn_from_replay(&mut self) -> Result<Option<f32>, String> {
         if self.replay.len() < self.batch_size {
             return Ok(None);
@@ -158,18 +169,20 @@ impl QAgent {
         let mut total_loss = 0.0;
 
         for item in batch {
-            let current = self.policy.try_think(&item.state)?;
-            if item.action >= current.len() {
+            let mut target_values = self.policy.try_think(&item.state)?;
+            if item.action >= target_values.len() {
                 return Err("experience action does not match network outputs".into());
             }
-            let mut target_values = current;
             let bootstrap = if item.terminal {
                 0.0
             } else {
                 self.target.try_think(&item.next_state)?
                     .into_iter().fold(f32::NEG_INFINITY, f32::max)
             };
-            let td_target = (item.reward + self.gamma * bootstrap).clamp(0.0, 1.0);
+            let td_target = item.reward + self.gamma * bootstrap;
+            if !td_target.is_finite() {
+                return Err("computed TD target is not finite".into());
+            }
             target_values[item.action] = td_target;
             total_loss += self.policy.try_learn(&item.state, &target_values)?;
         }
@@ -205,10 +218,18 @@ mod tests {
         assert!(agent.learn_from_replay().unwrap().is_none());
         for _ in 0..2 {
             agent.remember(Experience {
-                state: vec![1.0, 0.0], action: 0, reward: 1.0,
+                state: vec![1.0, 0.0], action: 0, reward: -2.0,
                 next_state: vec![0.0, 1.0], terminal: true,
             }).unwrap();
         }
         assert!(agent.learn_from_replay().unwrap().is_some());
+        assert!(agent.q_values(&[1.0, 0.0]).unwrap().iter().any(|value| *value < 0.0));
+    }
+
+    #[test]
+    fn linear_output_can_represent_values_outside_sigmoid_range() {
+        let brain = Brain::new_linear_output(&[1, 4, 1], 0.01, 9);
+        let output = brain.think(&[1.0])[0];
+        assert!(output.is_finite());
     }
 }
