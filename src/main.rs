@@ -64,8 +64,9 @@ fn run_rl_demo() {
         let context = (episode % 2) as f32;
         let state = vec![context, 1.0 - context];
         let exploration = (1.0 - episode as f32 / 2_000.0).max(0.05);
-        let random = ((step.wrapping_mul(1_103_515_245).wrapping_add(12_345) % 1_000) as f32) / 1_000.0;
-        let action = agent.act(&state, exploration, random).unwrap();
+        let explore_roll = ((step.wrapping_mul(1_103_515_245).wrapping_add(12_345) % 10_000) as f32) / 10_000.0;
+        let action_roll = ((step.wrapping_mul(2_654_435_761).wrapping_add(97_531) % 10_000) as f32) / 10_000.0;
+        let action = agent.act_with_random(&state, exploration, explore_roll, action_roll).unwrap();
         let reward = if action == context as usize { 1.0 } else { 0.0 };
         agent.remember(Experience {
             state,
