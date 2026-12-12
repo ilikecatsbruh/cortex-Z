@@ -54,6 +54,11 @@ fn main() {
         return;
     }
 
+    if args.iter().any(|arg| arg == "--brain-500m-demo") {
+        run_parameter_demo("500-million-parameter SwiGLU + AdamW", &[2, 15_811, 15_811, 1]);
+        return;
+    }
+
     if args.iter().any(|arg| arg == "--big-brain-demo") {
         run_big_brain_demo();
         return;
@@ -80,8 +85,10 @@ fn run_parameter_demo(name: &str, architecture: &[usize]) {
 
     println!("Architecture: {:?}", brain.layer_sizes());
     println!("Trainable parameters: {parameters}");
-    println!("Approx. f32 parameter storage: {:.2} MiB",
-        parameters as f64 * std::mem::size_of::<f32>() as f64 / (1024.0 * 1024.0));
+    let weight_mib = parameters as f64 * 4.0 / (1024.0 * 1024.0);
+    let adamw_mib = weight_mib * 3.0; // weights + first and second moments
+    println!("Weights: {:.2} MiB | AdamW moments: {:.2} MiB | total parameter+optimizer storage: {:.2} MiB",
+        weight_mib, weight_mib * 2.0, adamw_mib);
     println!("Test inference output: {:?}", output);
     println!("Initialized capacity is not learned intelligence; train it on real experience.");
 }
