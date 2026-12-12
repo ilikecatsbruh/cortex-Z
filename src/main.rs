@@ -8,12 +8,24 @@ mod layer;
 mod network;
 mod rl;
 mod tensor;
+mod v3;
 
 use brain::Brain;
 use core_bank::CoreBank;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+
+    if let Some(index) = args.iter().position(|arg| arg == "--stream-wikipedia") {
+        let output = args.get(index + 1).map(String::as_str).unwrap_or("data/wikipedia-en.jsonl");
+        let max_mb = args.get(index + 2).and_then(|value| value.parse::<u64>().ok()).unwrap_or(1024);
+        let max_articles = args.get(index + 3).and_then(|value| value.parse::<u64>().ok());
+        if let Err(error) = v3::data::wikipedia::stream_random_articles(output, max_mb, max_articles) {
+            eprintln!("Wikipedia stream failed: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
 
     if args.iter().any(|arg| arg == "--list-controls") {
         controls::print_profiles();
