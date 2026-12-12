@@ -28,7 +28,7 @@ ollama pull qwen2.5:7b
 cargo run --release
 ```
 
-Cortex Z opens an interactive text conversation and keeps message history for the current session. Type `/clear` to reset it or `/exit` to quit. The chat backend is local Ollama; Cortex Z is the chat client and conversation manager, not a trained language model yet.
+Cortex Z opens an interactive text conversation and saves recent user/assistant messages in `cortex_memory.json`, so they are restored on the next launch. Type `/clear` to erase saved history or `/exit` to quit. Set `CORTEX_MEMORY_FILE` to choose another memory-file path. The chat backend is local Ollama; Cortex Z is the chat client and conversation manager, not a trained language model yet.
 
 Choose another installed model with `CORTEX_MODEL` or change the server with `CORTEX_OLLAMA_URL`. For example, in PowerShell:
 
