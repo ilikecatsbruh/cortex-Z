@@ -14,6 +14,7 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 - [x] Hidden-layer capacity expansion with initial function preservation
 - [x] 1600x hidden-width expansion demo
 - [x] Experience replay and epsilon-greedy Q-learning baseline
+- [x] Linear Q-value output head for signed rewards
 - [x] Deterministic initialization without external crates
 - [x] Basic replay-based Q-learning loop
 - [x] Shared environment/action interface
@@ -66,7 +67,7 @@ Run its small contextual-action demonstration:
 cargo run --release -- --rl-demo
 ```
 
-This is an educational CPU baseline, not a production-grade deep-Q network. The current sigmoid output layer constrains Q-values to 0..1, so rewards/targets are clamped to that range; negative rewards and more advanced algorithms need a linear output head and further work. The demo is a tiny synthetic task, not evidence that Cortex Z can already master games.
+This is an educational CPU baseline, not a production-grade deep-Q network. QAgent now uses a linear output head, so Q-values can represent negative rewards and values above 1. The demo is a tiny synthetic task, not evidence that Cortex Z can already master games.
 
 ## External desktop control
 
@@ -81,7 +82,9 @@ cargo run -- --list-controls
 cargo run -- --show-controls roblox-pc
 cargo run -- --show-controls minecraft-java
 cargo run -- --show-controls ultrakill
-cargo run -- --show-controls fortnite-pc\ncargo run -- --show-controls terraria-pc\ncargo run -- --show-controls cs2-pc
+cargo run -- --show-controls fortnite-pc
+cargo run -- --show-controls terraria-pc
+cargo run -- --show-controls cs2-pc
 ```
 
 ## Design principle
