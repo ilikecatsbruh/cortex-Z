@@ -39,6 +39,11 @@ fn main() {
         return;
     }
 
+    if args.iter().any(|arg| arg == "--big-brain-demo") {
+        run_big_brain_demo();
+        return;
+    }
+
     if args.iter().any(|arg| arg == "--demo") {
         run_neural_demo();
         return;
@@ -50,6 +55,22 @@ fn main() {
     }
 }
 
+fn run_big_brain_demo() {
+    println!("Cortex Z — 5-million-parameter neural core");
+    println!("Building architecture [2, 2240, 2240, 1]...");
+
+    let brain = Brain::new(&[2, 2240, 2240, 1], 0.001, 0xC0_27_E5);
+    let parameters = brain.parameter_count();
+    let output = brain.think(&[0.25, 0.75]);
+
+    println!("Architecture: {:?}", brain.layer_sizes());
+    println!("Trainable parameters: {parameters}");
+    println!("Approx. f32 parameter storage: {:.2} MiB",
+        parameters as f64 * std::mem::size_of::<f32>() as f64 / (1024.0 * 1024.0));
+    println!("Test inference output: {:?}", output);
+    println!("This is initialized capacity, not learned intelligence yet.");
+}
+
 fn run_rl_demo() {
     use rl::{Experience, QAgent};
 
@@ -57,7 +78,6 @@ fn run_rl_demo() {
     let mut agent = QAgent::new(&[2, 16, 2], 0.08, 0.8, 512, 16, 25, 1234)
         .expect("could not create Q-agent");
 
-    // A tiny contextual task: the first state feature tells which action wins.
     let mut step = 0_u64;
     let mut last_loss = 0.0;
     for episode in 0..2_000 {
@@ -125,8 +145,7 @@ fn run_neural_demo() {
         }
     }
 
-    println!("
-XOR results:");
+    println!("\nXOR results:");
     for (input, expected) in &samples {
         let output = brain.think(input);
         println!("{:.0} XOR {:.0} -> {:.4} (expected {:.0})",
