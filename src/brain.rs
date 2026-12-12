@@ -10,8 +10,19 @@ pub struct Brain {
 
 impl Brain {
     pub fn new(layer_sizes: &[usize], learning_rate: f32, seed: u64) -> Self {
+        Self::build(layer_sizes, learning_rate, seed, false)
+    }
+
+    /// Construct a brain with an unrestricted linear output layer.
+    /// Use this for values such as Q(s, a), which can be negative or exceed 1.
+    pub fn new_linear_output(layer_sizes: &[usize], learning_rate: f32, seed: u64) -> Self {
+        Self::build(layer_sizes, learning_rate, seed, true)
+    }
+
+    fn build(layer_sizes: &[usize], learning_rate: f32, seed: u64, linear_output: bool) -> Self {
         Self {
-            network: Network::new(layer_sizes, seed).expect("invalid network architecture"),
+            network: Network::new_with_linear_output(layer_sizes, seed, linear_output)
+                .expect("invalid network architecture"),
             learning_rate,
         }
     }
@@ -32,7 +43,6 @@ impl Brain {
         self.try_learn(observation, target).expect("invalid training sample")
     }
 
-    /// Multiply hidden-layer width while preserving the current output function.
     pub fn expand_capacity(&mut self, factor: usize) -> Result<(), String> {
         self.network.expand_hidden(factor)
     }
