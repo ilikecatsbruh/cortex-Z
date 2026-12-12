@@ -21,6 +21,15 @@ fn main() {
 
     let mut brain = Brain::new(&[2, 8, 1], 0.5, 42);
 
+    let before = brain.think(&[0.0, 1.0]);
+    let old_parameters = brain.parameter_count();
+    brain.expand_capacity(2).expect("capacity expansion failed");
+    let after = brain.think(&[0.0, 1.0]);
+
+    println!("Expanded architecture: {:?}", brain.layer_sizes());
+    println!("Parameters: {} -> {}", old_parameters, brain.parameter_count());
+    println!("Output preservation error: {:.8}", (before[0] - after[0]).abs());
+
     let samples = [
         ([0.0, 0.0], [0.0]),
         ([0.0, 1.0], [1.0]),
