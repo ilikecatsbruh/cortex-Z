@@ -32,14 +32,19 @@ pub struct Network {
 
 impl Network {
     pub fn new(sizes: &[usize], seed: u64) -> Result<Self, String> {
+        Self::new_with_linear_output(sizes, seed, false)
+    }
+
+    pub fn new_with_linear_output(sizes: &[usize], seed: u64, linear_output: bool) -> Result<Self, String> {
         if sizes.len() < 2 || sizes.iter().any(|&n| n == 0) {
             return Err("network needs at least two non-zero layer sizes".into());
         }
 
         let mut rng = Rng::new(seed);
         let mut layers = Vec::with_capacity(sizes.len() - 1);
-        for pair in sizes.windows(2) {
-            layers.push(DenseLayer::new(pair[0], pair[1], &mut rng));
+        let last = sizes.len() - 2;
+        for (index, pair) in sizes.windows(2).enumerate() {
+            layers.push(DenseLayer::new(pair[0], pair[1], &mut rng, linear_output && index == last));
         }
 
         Ok(Self {
@@ -49,10 +54,7 @@ impl Network {
         })
     }
 
-
     /// Widen every hidden layer while preserving the network's initial output.
-    /// Each hidden neuron is copied factor times; outgoing weights are split
-    /// across the copies so their combined contribution initially stays equal.
     pub fn expand_hidden(&mut self, factor: usize) -> Result<(), String> {
         if factor < 2 {
             return Err("expansion factor must be at least 2".into());
@@ -82,7 +84,7 @@ impl Network {
                     biases.push(bias);
                 }
             }
-            expanded.push(DenseLayer { weights, biases });
+            expanded.push(DenseLayer { weights, biases, linear: old.linear });
         }
 
         self.layers = expanded;
@@ -90,7 +92,6 @@ impl Network {
         Ok(())
     }
 
-    /// Count all trainable weights and biases.
     pub fn parameter_count(&self) -> usize {
         self.layers.iter()
             .map(|layer| layer.biases.len()
@@ -98,7 +99,6 @@ impl Network {
             .sum()
     }
 
-    /// Return layer widths, including input and output.
     pub fn layer_sizes(&self) -> Vec<usize> {
         let mut sizes = vec![self.input_size];
         sizes.extend(self.layers.iter().map(|layer| layer.biases.len()));
@@ -117,7 +117,6 @@ impl Network {
         Ok(values)
     }
 
-    /// One online gradient-descent step using mean-squared-error loss.
     pub fn train(&mut self, input: &[f32], target: &[f32], learning_rate: f32) -> Result<f32, String> {
         if input.len() != self.input_size {
             return Err(format!("network expects {} inputs, got {}", self.input_size, input.len()));
@@ -127,6 +126,9 @@ impl Network {
         }
         if !learning_rate.is_finite() || learning_rate <= 0.0 {
             return Err("learning rate must be finite and positive".into());
+        }
+        if target.iter().any(|value| !value.is_finite()) {
+            return Err("training target contains a non-finite value".into());
         }
 
         let mut activations = vec![input.to_vec()];
@@ -143,24 +145,24 @@ impl Network {
         let mut deltas = vec![Vec::new(); self.layers.len()];
         let last = self.layers.len() - 1;
         deltas[last] = prediction.iter().zip(target.iter())
-            .map(|(&y, &t)| DenseLayer::output_delta(y, t) * (2.0 / target.len() as f32))
+            .map(|(&y, &t)| self.layers[last].output_delta(y, t) * (2.0 / target.len() as f32))
             .collect();
 
         for layer_index in (0..last).rev() {
             let next_layer = &self.layers[layer_index + 1];
             let next_delta = &deltas[layer_index + 1];
             let current_output = &activations[layer_index + 1];
+            let current_layer = &self.layers[layer_index];
 
             deltas[layer_index] = (0..current_output.len()).map(|neuron| {
                 let propagated: f32 = next_layer.weights.iter()
                     .zip(next_delta.iter())
                     .map(|(weights, delta)| weights[neuron] * delta)
                     .sum();
-                propagated * current_output[neuron] * (1.0 - current_output[neuron])
+                propagated * current_layer.input_derivative(current_output[neuron])
             }).collect();
         }
 
-        // Apply updates only after all deltas have been calculated.
         for layer_index in 0..self.layers.len() {
             let previous = &activations[layer_index];
             let layer = &mut self.layers[layer_index];
