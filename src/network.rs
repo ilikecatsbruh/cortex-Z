@@ -24,10 +24,51 @@ impl Rng {
 }
 
 #[derive(Clone, Debug)]
+struct LayerMoments {
+    weight_m: Vec<Vec<f32>>,
+    weight_v: Vec<Vec<f32>>,
+    bias_m: Vec<f32>,
+    bias_v: Vec<f32>,
+    value_weight_m: Option<Vec<Vec<f32>>>,
+    value_weight_v: Option<Vec<Vec<f32>>>,
+    value_bias_m: Option<Vec<f32>>,
+    value_bias_v: Option<Vec<f32>>,
+}
+
+impl LayerMoments {
+    fn zeroed(layer: &DenseLayer) -> Self {
+        let zeros_like = |matrix: &[Vec<f32>]| matrix.iter().map(|row| vec![0.0; row.len()]).collect();
+        Self {
+            weight_m: zeros_like(&layer.weights),
+            weight_v: zeros_like(&layer.weights),
+            bias_m: vec![0.0; layer.biases.len()],
+            bias_v: vec![0.0; layer.biases.len()],
+            value_weight_m: layer.value_weights.as_ref().map(|m| zeros_like(m)),
+            value_weight_v: layer.value_weights.as_ref().map(|m| zeros_like(m)),
+            value_bias_m: layer.value_biases.as_ref().map(|v| vec![0.0; v.len()]),
+            value_bias_v: layer.value_biases.as_ref().map(|v| vec![0.0; v.len()]),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct AdamWState {
+    step: u64,
+    moments: Vec<LayerMoments>,
+}
+
+impl AdamWState {
+    fn new(layers: &[DenseLayer]) -> Self {
+        Self { step: 0, moments: layers.iter().map(LayerMoments::zeroed).collect() }
+    }
+}
+
+#[derive(Clone, Debug)]
 pub struct Network {
     pub layers: Vec<DenseLayer>,
     input_size: usize,
     output_size: usize,
+    adamw: AdamWState,
 }
 
 impl Network {
@@ -52,7 +93,8 @@ impl Network {
             }
         }
 
-        Ok(Self { layers, input_size: sizes[0], output_size: *sizes.last().unwrap() })
+        let adamw = AdamWState::new(&layers);
+        Ok(Self { layers, input_size: sizes[0], output_size: *sizes.last().unwrap(), adamw })
     }
 
     /// Widen every hidden layer while preserving its initial function.
@@ -77,6 +119,8 @@ impl Network {
 
         self.layers = expanded;
         self.output_size = self.layers[last].biases.len();
+        // A changed topology invalidates old AdamW moments.
+        self.adamw = AdamWState::new(&self.layers);
         Ok(())
     }
 
@@ -176,36 +220,101 @@ impl Network {
             value_deltas[layer_index] = vd;
         }
 
+        self.adamw.step = self.adamw.step.saturating_add(1);
+        let step = self.adamw.step;
+        const BETA1: f32 = 0.9;
+        const BETA2: f32 = 0.999;
+        const EPSILON: f32 = 1.0e-8;
+        const WEIGHT_DECAY: f32 = 0.01;
+        let correction1 = 1.0 - BETA1.powf(step as f32);
+        let correction2 = 1.0 - BETA2.powf(step as f32);
+
         for layer_index in 0..self.layers.len() {
             let previous = &activations[layer_index];
             let layer = &mut self.layers[layer_index];
-            if layer.is_swiglu() {
-                for neuron in 0..layer.weights.len() {
-                    for (weight, &x) in layer.weights[neuron].iter_mut().zip(previous.iter()) {
-                        *weight -= learning_rate * gate_deltas[layer_index][neuron] * x;
-                    }
-                    layer.biases[neuron] -= learning_rate * gate_deltas[layer_index][neuron];
+            let moments = &mut self.adamw.moments[layer_index];
+
+            for neuron in 0..layer.weights.len() {
+                for input_index in 0..previous.len() {
+                    let gradient = if layer.is_swiglu() {
+                        gate_deltas[layer_index][neuron] * previous[input_index]
+                    } else {
+                        deltas[layer_index][neuron] * previous[input_index]
+                    };
+                    adamw_update(
+                        &mut layer.weights[neuron][input_index],
+                        &mut moments.weight_m[neuron][input_index],
+                        &mut moments.weight_v[neuron][input_index],
+                        gradient, learning_rate, correction1, correction2,
+                        BETA1, BETA2, EPSILON, WEIGHT_DECAY, true,
+                    );
                 }
-                let value_weights = layer.value_weights.as_mut().unwrap();
-                let value_biases = layer.value_biases.as_mut().unwrap();
-                for neuron in 0..value_weights.len() {
-                    for (weight, &x) in value_weights[neuron].iter_mut().zip(previous.iter()) {
-                        *weight -= learning_rate * value_deltas[layer_index][neuron] * x;
+                let gradient = if layer.is_swiglu() {
+                    gate_deltas[layer_index][neuron]
+                } else {
+                    deltas[layer_index][neuron]
+                };
+                adamw_update(
+                    &mut layer.biases[neuron],
+                    &mut moments.bias_m[neuron],
+                    &mut moments.bias_v[neuron],
+                    gradient, learning_rate, correction1, correction2,
+                    BETA1, BETA2, EPSILON, WEIGHT_DECAY, false,
+                );
+            }
+
+            if let (Some(weights), Some(biases), Some(weight_m), Some(weight_v), Some(bias_m), Some(bias_v)) = (
+                layer.value_weights.as_mut(), layer.value_biases.as_mut(),
+                moments.value_weight_m.as_mut(), moments.value_weight_v.as_mut(),
+                moments.value_bias_m.as_mut(), moments.value_bias_v.as_mut(),
+            ) {
+                for neuron in 0..weights.len() {
+                    for input_index in 0..previous.len() {
+                        let gradient = value_deltas[layer_index][neuron] * previous[input_index];
+                        adamw_update(
+                            &mut weights[neuron][input_index],
+                            &mut weight_m[neuron][input_index],
+                            &mut weight_v[neuron][input_index],
+                            gradient, learning_rate, correction1, correction2,
+                            BETA1, BETA2, EPSILON, WEIGHT_DECAY, true,
+                        );
                     }
-                    value_biases[neuron] -= learning_rate * value_deltas[layer_index][neuron];
-                }
-            } else {
-                for neuron in 0..layer.weights.len() {
-                    for (weight, &x) in layer.weights[neuron].iter_mut().zip(previous.iter()) {
-                        *weight -= learning_rate * deltas[layer_index][neuron] * x;
-                    }
-                    layer.biases[neuron] -= learning_rate * deltas[layer_index][neuron];
+                    adamw_update(
+                        &mut biases[neuron], &mut bias_m[neuron], &mut bias_v[neuron],
+                        value_deltas[layer_index][neuron], learning_rate, correction1, correction2,
+                        BETA1, BETA2, EPSILON, WEIGHT_DECAY, false,
+                    );
                 }
             }
         }
 
         Ok(loss)
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn adamw_update(
+    parameter: &mut f32,
+    first_moment: &mut f32,
+    second_moment: &mut f32,
+    gradient: f32,
+    learning_rate: f32,
+    correction1: f32,
+    correction2: f32,
+    beta1: f32,
+    beta2: f32,
+    epsilon: f32,
+    weight_decay: f32,
+    decay: bool,
+) {
+    *first_moment = beta1 * *first_moment + (1.0 - beta1) * gradient;
+    *second_moment = beta2 * *second_moment + (1.0 - beta2) * gradient * gradient;
+    let m_hat = *first_moment / correction1.max(f32::MIN_POSITIVE);
+    let v_hat = *second_moment / correction2.max(f32::MIN_POSITIVE);
+    if decay {
+        *parameter *= 1.0 - learning_rate * weight_decay;
+    }
+    *parameter -= learning_rate * m_hat / (v_hat.sqrt() + epsilon);
 }
 
 fn expand_matrix(matrix: &[Vec<f32>], input_repeat: usize, output_repeat: usize) -> Vec<Vec<f32>> {
@@ -240,6 +349,19 @@ mod tests {
         let after = network.forward(&[0.2, 0.8]).unwrap();
         assert!(loss.is_finite());
         assert_ne!(before, after);
+    }
+
+
+    #[test]
+    fn adamw_keeps_moments_across_updates_and_resets_after_expansion() {
+        let mut network = Network::new(&[2, 8, 1], 123).unwrap();
+        network.train(&[0.2, 0.8], &[0.9], 0.001).unwrap();
+        assert_eq!(network.adamw.step, 1);
+        assert!(network.adamw.moments[0].weight_m.iter().flatten().any(|v| *v != 0.0));
+        network.train(&[0.8, 0.2], &[0.1], 0.001).unwrap();
+        assert_eq!(network.adamw.step, 2);
+        network.expand_hidden(2).unwrap();
+        assert_eq!(network.adamw.step, 0);
     }
 
     #[test]
