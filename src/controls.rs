@@ -142,6 +142,7 @@ const CS2: &[Binding] = &[
     Binding { action: "ping", keyboard: "Middle Click", mouse: Some("middle") },
     Binding { action: "radio_menu", keyboard: "Z / X / C", mouse: None },
     Binding { action: "scoreboard", keyboard: "Tab", mouse: None },
+    Binding { action: "pause", keyboard: "Esc", mouse: None },
     Binding { action: "console", keyboard: "` (tilde; if enabled)", mouse: None },
 ];
 
