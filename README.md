@@ -10,6 +10,7 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 - [x] Dense layers and sigmoid activation
 - [x] Forward propagation
 - [x] Backpropagation with mean-squared-error loss
+- [x] Neural core cloning and multi-core output aggregation
 - [x] Deterministic initialization without external crates
 - [ ] Reinforcement-learning loop
 - [ ] Environment interface
@@ -23,7 +24,13 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 cargo run --release
 ```
 
-The first executable trains a small network on XOR. This is a sanity check for learning, not the final agent.
+The executable trains a small network on XOR and demonstrates creating a bank of duplicated neural cores.
+
+## Core duplication
+
+`Brain` is clonable: a clone copies the architecture, weights, biases, and learning rate. `CoreBank` stores independent copies, can duplicate one core or double the current bank with `duplicate_all()`, and can train a selected core separately with `learn_core()`. `think()` averages the outputs of all cores.
+
+Clones start identical. To make them specialize, train them on different experiences. More copies consume more memory and inference time; duplication alone does not create new knowledge.
 
 ## Design principle
 
