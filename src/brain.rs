@@ -16,13 +16,20 @@ impl Brain {
         }
     }
 
+    pub fn try_think(&self, observation: &[f32]) -> Result<Vec<f32>, String> {
+        self.network.forward(observation)
+    }
+
     pub fn think(&self, observation: &[f32]) -> Vec<f32> {
-        self.network.forward(observation).expect("invalid observation size")
+        self.try_think(observation).expect("invalid observation size")
+    }
+
+    pub fn try_learn(&mut self, observation: &[f32], target: &[f32]) -> Result<f32, String> {
+        self.network.train(observation, target, self.learning_rate)
     }
 
     pub fn learn(&mut self, observation: &[f32], target: &[f32]) -> f32 {
-        self.network.train(observation, target, self.learning_rate)
-            .expect("invalid training sample")
+        self.try_learn(observation, target).expect("invalid training sample")
     }
 
     pub fn average_loss<const N: usize>(&self, samples: &[([f32; 2], [f32; N])]) -> f32 {
