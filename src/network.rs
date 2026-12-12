@@ -143,7 +143,6 @@ impl Network {
         let mut gate_deltas: Vec<Vec<f32>> = vec![Vec::new(); self.layers.len()];
         let mut value_deltas: Vec<Vec<f32>> = vec![Vec::new(); self.layers.len()];
         for layer_index in (0..last).rev() {
-            let layer = &self.layers[layer_index];
             let (gate_pre, value_pre) = caches[layer_index].as_ref().unwrap();
             let upstream = if layer_index == last - 1 {
                 let next = &self.layers[last];
