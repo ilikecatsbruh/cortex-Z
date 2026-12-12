@@ -2,6 +2,7 @@ use crate::network::Network;
 
 /// High-level learning interface. Environments will eventually talk to Brain
 /// through observations, actions, and rewards.
+#[derive(Clone)]
 pub struct Brain {
     network: Network,
     learning_rate: f32,
