@@ -6,6 +6,7 @@ mod game;
 mod controls;
 mod layer;
 mod network;
+mod rl;
 mod tensor;
 
 use brain::Brain;
@@ -33,7 +34,7 @@ fn main() {
         return;
     }
 
-    if args.iter().any(|arg| arg == "--demo") {
+    if args.iter().any(|arg| arg == "--rl-demo") {\n        run_rl_demo();\n        return;\n    }\n\n    if args.iter().any(|arg| arg == "--demo") {
         run_neural_demo();
         return;
     }
@@ -42,6 +43,45 @@ fn main() {
         eprintln!("Cortex Z failed: {error}");
         std::process::exit(1);
     }
+}
+
+fn run_rl_demo() {
+    use rl::{Experience, QAgent};
+
+    println!("Cortex Z — experience replay Q-learning demo");
+    let mut agent = QAgent::new(&[2, 16, 2], 0.08, 0.8, 512, 16, 25, 1234)
+        .expect("could not create Q-agent");
+
+    // A tiny contextual task: the first state feature tells which action wins.
+    let mut step = 0_u64;
+    let mut last_loss = 0.0;
+    for episode in 0..2_000 {
+        let context = (episode % 2) as f32;
+        let state = vec![context, 1.0 - context];
+        let exploration = (1.0 - episode as f32 / 2_000.0).max(0.05);
+        let random = ((step.wrapping_mul(1_103_515_245).wrapping_add(12_345) % 1_000) as f32) / 1_000.0;
+        let action = agent.act(&state, exploration, random).unwrap();
+        let reward = if action == context as usize { 1.0 } else { 0.0 };
+        agent.remember(Experience {
+            state,
+            action,
+            reward,
+            next_state: vec![0.0, 0.0],
+            terminal: true,
+        }).unwrap();
+        if let Some(loss) = agent.learn_from_replay().unwrap() { last_loss = loss; }
+        step += 1;
+        if episode % 500 == 0 {
+            println!("episode {episode:4} | replay {} | loss {:.5} | epsilon {:.2}",
+                agent.replay_len(), last_loss, exploration);
+        }
+    }
+
+    for context in 0..2 {
+        let state = vec![context as f32, 1.0 - context as f32];
+        println!("context {context} -> Q-values {:?}", agent.q_values(&state).unwrap());
+    }
+    println!("Parameters: {} | replay experiences: {}", agent.parameter_count(), agent.replay_len());
 }
 
 fn run_neural_demo() {
