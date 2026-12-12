@@ -115,8 +115,12 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         trim_to_context_budget(&mut messages, context_budget);
 
         // A single oversized message cannot fit even after old history is removed.
-        if context_bytes(&messages) > context_budget {
-            messages.pop();
+        if messages.last().and_then(|message| message["role"].as_str()) != Some("user")
+            || context_bytes(&messages) > context_budget
+        {
+            if messages.last().and_then(|message| message["role"].as_str()) == Some("user") {
+                messages.pop();
+            }
             eprintln!("That message is larger than Cortex Z's {context_mb} MiB context budget.");
             continue;
         }
