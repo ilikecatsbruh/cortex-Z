@@ -1,0 +1,222 @@
+name: Pully — Rust Check Initializer & Auto-Repair Bot
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  pully-rust:
+    name: Initialize & Run Rust Pully Engine
+    runs-on: ubuntu-latest
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust Build Artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            .pully/target/
+          key: ${{ runner.os }}-pully-cargo-${{ hashFiles('.pully/Cargo.toml') }}
+
+      - name: Initialize .pully/ Rust Crate (If Missing)
+        run: |
+          if [ ! -f ".pully/Cargo.toml" ]; then
+            mkdir -p .pully/src
+
+            cat << 'EOF' > .pully/Cargo.toml
+          [package]
+          name = "pully-engine"
+          version = "0.1.0"
+          edition = "2021"
+
+          [dependencies]
+          walkdir = "2.5"
+          serde_yaml = "0.9"
+          regex = "1.11"
+          EOF
+
+            cat << 'EOF' > .pully/src/main.rs
+          use regex::Regex;
+          use std::collections::HashSet;
+          use std::fs;
+          use std::path::Path;
+          use walkdir::WalkDir;
+
+          fn main() {
+              let mut report: Vec<String> = Vec::new();
+              let bool_traps: HashSet<&str> = ["yes", "no", "on", "off", "y", "n"].into();
+
+              let typo_rules = vec![
+                  (Regex::new(r"\brecieve\b").unwrap(), "receive"),
+                  (Regex::new(r"\bseperate\b").unwrap(), "separate"),
+                  (Regex::new(r"\boccured\b").unwrap(), "occurred"),
+                  (Regex::new(r"\bteh\b").unwrap(), "the"),
+                  (Regex::new(r"\bdefinately\b").unwrap(), "definitely"),
+                  (Regex::new(r"\benviroment\b").unwrap(), "environment"),
+              ];
+
+              for entry in WalkDir::new(".")
+                  .into_iter()
+                  .filter_entry(|e| {
+                      let name = e.file_name().to_string_lossy();
+                      name != ".git" && name != ".pully" && name != "target"
+                  })
+                  .flatten()
+              {
+                  let path = entry.path();
+                  if !path.is_file() {
+                      continue;
+                  }
+
+                  let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("");
+                  let Ok(original) = fs::read_to_string(path) else {
+                      continue;
+                  };
+
+                  let mut notes: Vec<String> = Vec::new();
+                  let mut updated = original.clone();
+
+                  // 1. YAML Syntax, Indentation, Duplicate Keys & AST Validation
+                  if ext == "yml" || ext == "yaml" {
+                      let mut fixed_lines: Vec<String> = Vec::new();
+                      let mut seen_root_keys: HashSet<String> = HashSet::new();
+
+                      for (idx, raw_line) in original.lines().enumerate() {
+                          let line_num = idx + 1;
+                          let trimmed = raw_line.trim();
+                          if trimmed.is_empty() || trimmed.starts_with('#') {
+                              fixed_lines.push(raw_line.trim_end().to_string());
+                              continue;
+                          }
+
+                          let leading_len = raw_line.len() - raw_line.trim_start_matches([' ', '\t']).len();
+                          let leading_ws = &raw_line[..leading_len];
+                          if leading_ws.contains('\t') {
+                              notes.push(format!("Line {}: Replaced tabs with 2-space indent", line_num));
+                          }
+                          let mut clean_ws = leading_ws.replace('\t', "  ");
+                          let mut indent = clean_ws.len();
+
+                          if indent % 2 != 0 {
+                              indent += 1;
+                              clean_ws = " ".repeat(indent);
+                              notes.push(format!("Line {}: Aligned odd indent to {} spaces", line_num, indent));
+                          }
+
+                          let mut content = raw_line.trim_start_matches([' ', '\t']).trim_end().to_string();
+                          let mut prefix = "";
+                          if let Some(rest) = content.strip_prefix("- ") {
+                              prefix = "- ";
+                              content = rest.trim_start().to_string();
+                          }
+
+                          if let Some((k, v)) = content.split_once(':') {
+                              let key_clean = k.trim();
+                              if indent == 0 && prefix.is_empty() && !key_clean.starts_with('#') {
+                                  if !seen_root_keys.insert(key_clean.to_string()) {
+                                      notes.push(format!("Line {}: Commented duplicate root key `{}`", line_num, key_clean));
+                                      fixed_lines.push(format!("{}# [Pully Duplicate] {}", clean_ws, content));
+                                      continue;
+                                  }
+                              }
+
+                              let val_trim = v.trim();
+                              if !val_trim.is_empty() && !v.starts_with([' ', '\t']) && !key_clean.starts_with("http") {
+                                  notes.push(format!("Line {}: Added missing space after `{}:`", line_num, key_clean));
+                              }
+
+                              let mut final_val = val_trim.to_string();
+                              let lower_val = final_val.to_lowercase();
+                              if bool_traps.contains(lower_val.as_str()) && key_clean != "on" {
+                                  final_val = format!("\"{}\"", final_val);
+                                  notes.push(format!("Line {}: Quoted boolean trap `{}`", line_num, key_clean));
+                              }
+
+                              if final_val.is_empty() {
+                                  fixed_lines.push(format!("{}{}{}:", clean_ws, prefix, key_clean));
+                              } else {
+                                  fixed_lines.push(format!("{}{}{}: {}", clean_ws, prefix, key_clean, final_val));
+                              }
+                          } else {
+                              fixed_lines.push(format!("{}{}{}", clean_ws, prefix, content));
+                          }
+                      }
+
+                      updated = fixed_lines.join("\n");
+                      if original.ends_with('\n') {
+                          updated.push('\n');
+                      }
+
+                      if let Err(err) = serde_yaml::from_str::<serde_yaml::Value>(&updated) {
+                          notes.push(format!("AST Check Warning: {}", err));
+                      }
+                  }
+
+                  // 2. Fast Regex Typo Pass Across Code & Docs
+                  if matches!(ext, "rs" | "cpp" | "c" | "h" | "py" | "js" | "ts" | "md" | "yml" | "yaml") {
+                      for (re, replacement) in &typo_rules {
+                          if re.is_match(&updated) {
+                              updated = re.replace_all(&updated, *replacement).to_string();
+                              notes.push(format!("Fixed typo -> `{}`", replacement));
+                          }
+                      }
+                  }
+
+                  if updated != original {
+                      let _ = fs::write(path, &updated);
+                      let formatted_notes = notes
+                          .into_iter()
+                          .map(|n| format!("  - {}", n))
+                          .collect::<Vec<_>>()
+                          .join("\n");
+                      report.push(format!("#### 🦀 `{}`\n{}", path.display(), formatted_notes));
+                  }
+              }
+
+              let body = if report.is_empty() {
+                  "### 🦀 Pully Rust Engine Initialized\nInitialized `.pully/` native Rust check suite. All repository files passed checks!".to_string()
+              } else {
+                  format!(
+                      "### 🦀 Pully Rust Check & Auto-Fix Report\nExecuted compiled Rust checks across your repository:\n\n{}",
+                      report.join("\n\n")
+                  )
+              };
+
+              let _ = fs::write("/tmp/pully_rust_report.md", body);
+          }
+          EOF
+          fi
+
+      - name: Compile & Execute Rust Pully Checks
+        run: |
+          cargo run --release --manifest-path .pully/Cargo.toml
+
+      - name: Open Pull Request as Pully
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          author: "Pully <pully-bot@https://github.com>"
+          committer: "Pully <pully-bot@https://github.com>"
+          commit-message: "feat(pully): initialize and run Rust check engine"
+          title: "🦀 Pully: Rust Check Engine & Auto-Fixes"
+          body-path: /tmp/pully_rust_report.md
+          branch: pully/rust-checks
+          delete-branch: true
+          labels: |
+            pully
+            rust
+            automated pr
