@@ -10,12 +10,55 @@ mod rl;
 mod tensor;
 mod v3;
 
+
 use brain::Brain;
 use core_bank::CoreBank;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
 
+
+    if let Some(index) = args.iter().position(|arg| arg == "--train-native") {
+        let corpus = args.get(index + 1).map(String::as_str).unwrap_or("data/corpus.cztk");
+        let checkpoint = args.get(index + 2).map(String::as_str).unwrap_or("data/cortex-v3.czlm");
+        let mut config = v3::language::train::TrainConfig::default();
+        config.epochs = args.get(index + 3).and_then(|v| v.parse().ok()).unwrap_or(1);
+        config.embedding_dim = args.get(index + 4).and_then(|v| v.parse().ok()).unwrap_or(64);
+        config.context_len = args.get(index + 5).and_then(|v| v.parse().ok()).unwrap_or(32);
+        config.max_steps = args.get(index + 6).and_then(|v| v.parse().ok()).unwrap_or(0);
+        if config.epochs == 0 || config.learning_rate <= 0.0 {
+            eprintln!("epochs must be greater than zero");
+            std::process::exit(2);
+        }
+        let result = (|| -> Result<(), String> {
+            let mut model = v3::language::train::TinyLanguageModel::new(
+                config.embedding_dim, config.context_len, config.seed)?;
+            println!("Cortex Z V3 native training baseline");
+            println!("Model: context-averaged embedding LM | vocab {} | dim {} | context {}",
+                v3::language::tokenizer::VOCAB_SIZE, config.embedding_dim, config.context_len);
+            let stats = model.train_corpus(corpus, &config)?;
+            model.save(checkpoint)?;
+            println!("Training complete: {} updates | {} tokens | mean loss {:.5}",
+                stats.steps, stats.tokens_seen, stats.mean_loss);
+            println!("Checkpoint saved: {}", checkpoint);
+            println!("Note: this is a trainable baseline, not the planned Transformer/MoE model.");
+            Ok(())
+        })();
+        if let Err(error) = result { eprintln!("Native training failed: {error}"); std::process::exit(1); }
+        return;
+    }
+
+    if let Some(index) = args.iter().position(|arg| arg == "--generate-native") {
+        let checkpoint = args.get(index + 1).map(String::as_str).unwrap_or("data/cortex-v3.czlm");
+        let prompt = args.get(index + 2).map(String::as_str).unwrap_or("Hello");
+        let count = args.get(index + 3).and_then(|v| v.parse().ok()).unwrap_or(80);
+        match v3::language::train::TinyLanguageModel::load(checkpoint)
+            .and_then(|model| model.generate(prompt, count)) {
+            Ok(text) => println!("{text}"),
+            Err(error) => { eprintln!("Native generation failed: {error}"); std::process::exit(1); }
+        }
+        return;
+    }
 
     if let Some(index) = args.iter().position(|arg| arg == "--tokenize-corpus") {
         let input = args.get(index + 1).map(String::as_str).unwrap_or("data/training.jsonl");
