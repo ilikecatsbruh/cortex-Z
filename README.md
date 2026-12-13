@@ -23,8 +23,9 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 - [x] Shared environment/action interface
 - [x] Reversible UTF-8 byte tokenizer (256 byte IDs + BOS/EOS)
 - [x] Streaming JSONL-to-binary token corpus converter and sequential reader
-- [ ] Native autoregressive language-model training and generation
-- [ ] Checkpoint save/load
+- [x] Experimental native next-token training baseline (context-averaged embedding LM)
+- [x] Native baseline checkpoint save/load and greedy generation
+- [ ] Trainable decoder-only Transformer with attention backpropagation
 - [ ] Chess adapter
 - [x] Initial external keyboard/mouse control profiles
 
@@ -75,6 +76,27 @@ cargo run --release -- --brain-1b-demo
 cargo run --release -- --rl-demo
 ```
 
+
+## Native training — experimental first milestone
+
+The V3 branch now includes a small, trainable native next-token baseline in `src/v3/language/train.rs`. It uses a byte vocabulary, trainable token embeddings, a context-averaged hidden representation, a vocabulary projection, cross-entropy loss and AdamW updates. It can save/load a CZLM checkpoint and generate greedily without Ollama.
+
+This is deliberately **not** the planned Transformer: it has no self-attention, RoPE, SwiGLU blocks, MoE, GPU backend, minibatching or advanced sampling. It is a first end-to-end training path to validate corpus → gradients → weights → checkpoint → generation. The byte tokenizer is also inefficient for natural language.
+
+Example (PowerShell or shell):
+
+```sh
+# Convert JSONL records with a "text" field into the CZTK token stream
+cargo run --release -- --tokenize-corpus data/wikipedia-en.jsonl data/wikipedia-en.cztk
+
+# Train a small baseline: corpus, checkpoint, epochs, embedding dimension, context length, max updates
+cargo run --release -- --train-native data/wikipedia-en.cztk data/cortex-v3.czlm 1 64 32 10000
+
+# Generate 80 greedy tokens from a prompt
+cargo run --release -- --generate-native data/cortex-v3.czlm "Hello Cortex" 80
+```
+
+Set max updates to `0` to process the full corpus for the requested number of epochs. Start with a small corpus and a modest update limit. Checkpoints contain model weights and dimensions; optimizer state is currently reset when a checkpoint is loaded, so this first version does not yet support exact training resume. Generation is greedy and can be repetitive.
 
 ## Native language engine — first milestone
 
