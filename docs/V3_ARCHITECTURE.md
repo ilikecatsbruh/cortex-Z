@@ -158,7 +158,42 @@ A rough BF16 training estimate with BF16 weights, BF16 gradients and two FP32 Ad
 
 INT4 inference weights alone are approximately 9.78 GiB, before quantization metadata, KV cache, runtime buffers and the need to keep or load specialist cores. Quantization quality must be measured; it is not a substitute for training.
 
-## 8. Implementation status and open design decisions
+## 8. Aggressive inference quantization policy
+
+This is a deployment target, not a claim that the current Rust prototype or any checkpoint is already quantized. The repository does not yet contain a complete trained V3 model or a quantized inference backend.
+
+### Mixed-precision target
+
+| Component | Target format | Policy |
+|---|---|---|
+| Dense Transformer linear weights | INT4 | Group-wise quantization; per-group scales; calibrate on representative text and task data |
+| MoE expert matrices | INT3 | Experimental default only after quality validation; retain an INT4 export as the quality fallback |
+| Selected MoE experts | INT2 | Research-only ablation; never make this the default without measured quality and stability |
+| Embeddings and output head | INT8 | Preserve vocabulary and output quality; compare against INT4 before changing |
+| Norms, biases, routers and sensitive small tensors | BF16/FP16 or FP32 | Keep higher precision unless tests show lower precision is safe |
+| Activations | INT8 initially | Calibrate ranges; keep accumulation in a supported higher precision |
+| KV cache | INT8 initially | Validate long-context perplexity and retrieval before enabling by default |
+
+### Quantization requirements
+
+- Use group-wise weight quantization with recorded group size, scale format, packing layout and zero-point policy. Prefer symmetric quantization for weights unless evaluation supports another choice.
+- Calibrate on a held-out, representative mixture of language, code and task examples. Do not calibrate on evaluation answers or training-only examples.
+- Compare BF16, uniform INT4, mixed INT4/INT3 and experimental INT2 variants using the same prompts, tokenizer, decoding settings and evaluation set.
+- Record perplexity, task accuracy, generation stability, throughput, peak RAM/VRAM, checkpoint size and per-core quality. Report regressions rather than hiding them in an aggregate score.
+- Keep an immutable BF16 master checkpoint when one exists. Generate quantized artifacts as reproducible exports; never overwrite the master.
+- Store a manifest beside each export containing the base checkpoint hash, core/layer precision map, quantization method, group size, calibration dataset/version, software versions and evaluation results.
+- Quantize each specialist core independently, then validate the full seven-core routing path. A core that fails its quality gate falls back to INT4 or BF16.
+- INT2 is an experiment, not a promise of usable quality. If it materially harms outputs, reject it.
+
+### Storage estimates
+
+For 21B parameters, idealized weight-only storage before scales, packing and metadata is approximately 9.78 GiB at uniform INT4, 7.34 GiB at uniform INT3 and 4.89 GiB at uniform INT2. The mixed-precision target cannot be assigned one exact size until the implemented model's per-layer parameter counts and precision map are known. KV cache, activations, runtime buffers and specialist-core loading add memory beyond these weight-only figures.
+
+### Implementation status
+
+No quantized V3 checkpoint, quantization kernels, calibration runner or quantized inference path currently exists. The table above is the target policy for future implementation and benchmarking, not an implemented feature.
+
+## 9. Implementation status and open design decisions
 
 The repository currently contains an experimental CPU/f32 Transformer block with causal multi-head attention, RoPE, RMSNorm, residual connections and SwiGLU. It is an architecture building block, not a complete trainable 21B model. The current V3 data collectors stream Wikipedia and Stack Overflow records; a complete tokenizer, multimodal encoders, MoE training system, cross-core coordinator, QLoRA training pipeline and checkpointed 21B configuration are not yet implemented.
 
