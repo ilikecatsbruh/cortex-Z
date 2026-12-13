@@ -1,8 +1,8 @@
-name: Pully — Rust Check Initializer & Auto-Repair Bot
+name: Pully — Senior Repository Guardian 🦀
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, cortex-z-v3 ]
   pull_request:
   workflow_dispatch:
 
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   pully-rust:
-    name: Initialize & Run Rust Pully Engine
+    name: Senior Rust QA & Auto-Repair Engine
     runs-on: ubuntu-latest
     if: github.actor != 'github-actions[bot]'
     steps:
@@ -53,7 +53,6 @@ jobs:
           use regex::Regex;
           use std::collections::HashSet;
           use std::fs;
-          use std::path::Path;
           use walkdir::WalkDir;
 
           fn main() {
@@ -90,7 +89,7 @@ jobs:
                   let mut notes: Vec<String> = Vec::new();
                   let mut updated = original.clone();
 
-                  // 1. YAML Syntax, Indentation, Duplicate Keys & AST Validation
+                  // YAML normalization and syntax validation.
                   if ext == "yml" || ext == "yaml" {
                       let mut fixed_lines: Vec<String> = Vec::new();
                       let mut seen_root_keys: HashSet<String> = HashSet::new();
@@ -166,7 +165,7 @@ jobs:
                       }
                   }
 
-                  // 2. Fast Regex Typo Pass Across Code & Docs
+                  // Conservative word-boundary typo pass over supported text files.
                   if matches!(ext, "rs" | "cpp" | "c" | "h" | "py" | "js" | "ts" | "md" | "yml" | "yaml") {
                       for (re, replacement) in &typo_rules {
                           if re.is_match(&updated) {
@@ -177,7 +176,10 @@ jobs:
                   }
 
                   if updated != original {
-                      let _ = fs::write(path, &updated);
+                      if let Err(err) = fs::write(path, &updated) {
+                          eprintln!("Pully could not update {}: {}", path.display(), err);
+                          continue;
+                      }
                       let formatted_notes = notes
                           .into_iter()
                           .map(|n| format!("  - {}", n))
@@ -188,31 +190,33 @@ jobs:
               }
 
               let body = if report.is_empty() {
-                  "### 🦀 Pully Rust Engine Initialized\nInitialized `.pully/` native Rust check suite. All repository files passed checks!".to_string()
+                  "### 🦀 Pully Senior Repository Guardian\nPully initialized and completed its Rust-powered repository scan. No automatic corrections were needed.".to_string()
               } else {
                   format!(
-                      "### 🦀 Pully Rust Check & Auto-Fix Report\nExecuted compiled Rust checks across your repository:\n\n{}",
+                      "### 🦀 Pully Senior Repository Guardian — Repair Report\nPully completed its Rust-powered repository scan. Proposed automatic corrections:\n\n{}",
                       report.join("\n\n")
                   )
               };
 
-              let _ = fs::write("/tmp/pully_rust_report.md", body);
+              if let Err(err) = fs::write("/tmp/pully_rust_report.md", body) {
+                  eprintln!("Pully could not write its report: {}", err);
+                  std::process::exit(1);
+              }
           }
           EOF
           fi
 
-      - name: Compile & Execute Rust Pully Checks
-        run: |
-          cargo run --release --manifest-path .pully/Cargo.toml
+      - name: Compile & Execute Pully's Rust Engine
+        run: cargo run --release --manifest-path .pully/Cargo.toml
 
       - name: Open Pull Request as Pully
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          author: "Pully <pully-bot@https://github.com>"
-          committer: "Pully <pully-bot@https://github.com>"
-          commit-message: "feat(pully): initialize and run Rust check engine"
-          title: "🦀 Pully: Rust Check Engine & Auto-Fixes"
+          author: "Pully <pully-bot@users.noreply.github.com>"
+          committer: "Pully <pully-bot@users.noreply.github.com>"
+          commit-message: "chore(pully): repository maintenance"
+          title: "🦀 Pully: Senior Repository Guardian — Auto-Fixes"
           body-path: /tmp/pully_rust_report.md
           branch: pully/rust-checks
           delete-branch: true
