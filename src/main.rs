@@ -16,6 +16,26 @@ use core_bank::CoreBank;
 fn main() {
     let args: Vec<String> = std::env::args().collect();
 
+
+    if let Some(index) = args.iter().position(|arg| arg == "--tokenize-corpus") {
+        let input = args.get(index + 1).map(String::as_str).unwrap_or("data/training.jsonl");
+        let output = args.get(index + 2).map(String::as_str).unwrap_or("data/corpus.cztk");
+        match v3::language::corpus::encode_jsonl(input, output) {
+            Ok(stats) => {
+                println!("Cortex Z native tokenizer finished.");
+                println!("Documents: {}", stats.documents);
+                println!("Tokens: {}", stats.tokens);
+                println!("Token corpus: {} ({} bytes)", output, stats.output_bytes);
+                println!("Vocabulary: {} byte-level tokens", v3::language::tokenizer::VOCAB_SIZE);
+            }
+            Err(error) => {
+                eprintln!("Tokenization failed: {error}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+
     if let Some(index) = args.iter().position(|arg| arg == "--stream-stackoverflow") {
         let output = args.get(index + 1).map(String::as_str).unwrap_or("data/stackoverflow.jsonl");
         let max_mb = args.get(index + 2).and_then(|value| value.parse::<u64>().ok()).unwrap_or(1024);
