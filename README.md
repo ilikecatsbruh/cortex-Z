@@ -21,6 +21,9 @@ Cortex Z is being built around a reusable learning core. Environments provide ob
 - [x] Deterministic initialization without external crates
 - [x] Basic replay-based Q-learning loop
 - [x] Shared environment/action interface
+- [x] Reversible UTF-8 byte tokenizer (256 byte IDs + BOS/EOS)
+- [x] Streaming JSONL-to-binary token corpus converter and sequential reader
+- [ ] Native autoregressive language-model training and generation
 - [ ] Checkpoint save/load
 - [ ] Chess adapter
 - [x] Initial external keyboard/mouse control profiles
@@ -71,6 +74,24 @@ cargo run --release -- --brain-1b-demo
 # Tiny Q-learning example
 cargo run --release -- --rl-demo
 ```
+
+
+## Native language engine — first milestone
+
+V3 now has its own byte-level tokenizer and a streaming token-corpus format. This is the first native language-model component; it does **not** generate intelligent replies yet. The interactive chat still uses Ollama until Cortex has a trained autoregressive model and sampler.
+
+The tokenizer maps each UTF-8 byte to token IDs 0–255, with 256 reserved for BOS and 257 for EOS. This is intentionally a simple, reversible baseline. It is not BPE and is less compact than a learned subword tokenizer.
+
+The Wikipedia and Stack Overflow collectors produce JSONL records with a `text` field. Convert either dataset (or a JSONL file with the same field) into Cortex's streaming CZTK binary format:
+
+```sh
+cargo run --release -- --tokenize-corpus data/wikipedia-en.jsonl data/wikipedia-en.cztk
+cargo run --release -- --tokenize-corpus data/stackoverflow.jsonl data/stackoverflow.cztk
+```
+
+The converter reads one JSONL record at a time, writes a small header followed by little-endian 16-bit token IDs, and reports document/token counts. It does not load a multi-gigabyte source corpus into memory. The CZTK reader can retrieve bounded token sequences for a future training loop.
+
+**What is still missing:** a trainable autoregressive model, next-token loss/backpropagation, optimizer integration, checkpoint save/load, and native sampling/chat. Until those land, do not describe Cortex as independently conversational.
 
 ## Core duplication
 
