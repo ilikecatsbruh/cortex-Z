@@ -1,0 +1,22 @@
+name: Cortex Z V4 Rust CI
+
+on:
+  push:
+    branches: [cortex-z-v4]
+  pull_request:
+    branches: [cortex-z-v4]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Test CPU configuration
+        run: cargo test --all-targets
+      - name: Check CUDA feature
+        run: cargo check --features cuda
