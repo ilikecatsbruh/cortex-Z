@@ -9,7 +9,7 @@ mod network;
 mod rl;
 mod tensor;
 mod v3;
-
+mod v4;
 
 use brain::Brain;
 use core_bank::CoreBank;
@@ -17,6 +17,51 @@ use core_bank::CoreBank;
 fn main() {
     let args: Vec<String> = std::env::args().collect();
 
+    if args.iter().any(|arg| arg == "--v4-model-info") {
+        let config = v4::ModelConfig::reference_150b();
+        match config.parameter_count() {
+            Ok(parameters) => {
+                println!("Cortex Z V4 — reference dense Transformer");
+                println!("Architecture: {} layers | hidden {} | FFN {} | {} query heads | {} KV heads",
+                    config.num_layers, config.hidden_size, config.intermediate_size,
+                    config.num_heads, config.num_kv_heads);
+                println!("Vocabulary: {} | context: {}", config.vocab_size, config.max_seq_len);
+                println!("Parameters: {parameters} ({:.3}B)", parameters as f64 / 1e9);
+                println!("BF16 weights: {:.2} GB | 4-bit weights (ideal): {:.2} GB",
+                    parameters as f64 * 2.0 / 1e9, parameters as f64 * 0.5 / 1e9);
+                println!("Note: this is an architecture estimate, not a trained checkpoint.");
+            }
+            Err(error) => {
+                eprintln!("Invalid V4 model configuration: {error}");
+                std::process::exit(2);
+            }
+        }
+        return;
+    }
+
+    if args.iter().any(|arg| arg == "--v4-cuda-smoke") {
+        #[cfg(feature = "cuda")]
+        {
+            match v4::cuda::CudaBackend::new(0).and_then(|gpu| {
+                println!("{}", gpu.device_summary()?);
+                let result = gpu.swiglu(&[-2.0, -1.0, 0.0, 1.0, 2.0], &[1.0; 5])?;
+                println!("SwiGLU CUDA output: {result:?}");
+                Ok::<(), String>(())
+            }) {
+                Ok(()) => println!("CUDA backend smoke test passed."),
+                Err(error) => {
+                    eprintln!("CUDA smoke test failed: {error}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        #[cfg(not(feature = "cuda"))]
+        {
+            eprintln!("CUDA support is not enabled. Rebuild with: cargo run --release --features cuda -- --v4-cuda-smoke");
+            std::process::exit(2);
+        }
+        return;
+    }
 
     if let Some(index) = args.iter().position(|arg| arg == "--train-native") {
         let corpus = args.get(index + 1).map(String::as_str).unwrap_or("data/corpus.cztk");
@@ -177,7 +222,7 @@ fn run_parameter_demo(name: &str, architecture: &[usize]) {
     println!("Architecture: {:?}", brain.layer_sizes());
     println!("Trainable parameters: {parameters}");
     let weight_mib = parameters as f64 * 4.0 / (1024.0 * 1024.0);
-    let adamw_mib = weight_mib * 3.0; // weights + first and second moments
+    let adamw_mib = weight_mib * 3.0;
     println!("Weights: {:.2} MiB | AdamW moments: {:.2} MiB | total parameter+optimizer storage: {:.2} MiB",
         weight_mib, weight_mib * 2.0, adamw_mib);
     println!("Test inference output: {:?}", output);
